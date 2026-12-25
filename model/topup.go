@@ -17,6 +17,13 @@ type TopUp struct {
 	UserId          int     `json:"user_id" gorm:"index"`
 	Amount          int64   `json:"amount"`
 	Money           float64 `json:"money"`
+	TaxAmount       float64 `json:"tax_amount" gorm:"type:decimal(10,2);default:0"`
+	GatewayFee      float64 `json:"gateway_fee" gorm:"type:decimal(10,2);default:0"`
+	NetAmount       float64 `json:"net_amount" gorm:"type:decimal(10,2);default:0"`
+	RefundAmount    float64 `json:"refund_amount" gorm:"type:decimal(10,2);default:0"`
+	DisputeStatus   string  `json:"dispute_status" gorm:"type:varchar(32);default:''"`
+	StripeInvoiceId string  `json:"stripe_invoice_id" gorm:"type:varchar(128);default:''"`
+	InvoicePdfUrl   string  `json:"invoice_pdf_url" gorm:"type:varchar(512);default:''"`
 	TradeNo         string  `json:"trade_no" gorm:"unique;type:varchar(255);index"`
 	PaymentMethod   string  `json:"payment_method" gorm:"type:varchar(50)"`
 	PaymentProvider string  `json:"payment_provider" gorm:"type:varchar(50);default:''"`

@@ -39,6 +39,10 @@ export const subscriptionPlanSchema = z.object({
   allow_wallet_overflow: z.boolean().optional().default(true),
   max_purchase_per_user: z.number(),
   total_amount: z.number(),
+  plan_type: z.enum(['personal', 'enterprise_seat']).optional(),
+  min_seats: z.number().optional(),
+  max_seats: z.number().optional(),
+  per_seat_quota: z.number().optional(),
   upgrade_group: z.string().optional(),
   downgrade_group: z.string().optional(),
   stripe_price_id: z.string().optional(),
@@ -60,6 +64,8 @@ export const userSubscriptionSchema = z.object({
   id: z.number(),
   user_id: z.number(),
   plan_id: z.number(),
+  seat_quantity: z.number().optional(),
+  stripe_subscription_id: z.string().optional(),
   status: z.string(),
   source: z.string().optional(),
   start_time: z.number(),
@@ -91,6 +97,7 @@ export interface PlanPayload {
 
 export interface SubscriptionPayRequest {
   plan_id: number
+  seat_quantity?: number
   payment_method?: string
 }
 

@@ -59,9 +59,9 @@ function BrandLogo({
       className='flex items-center gap-2 text-xl font-bold'
       onClick={onClick}
     >
-      <div className='relative h-6 w-6'>
+      <div className='relative flex size-7 shrink-0 items-center justify-center rounded-md dark:bg-white/95 dark:p-1'>
         {loading || !logoLoaded ? (
-          <Skeleton className='absolute inset-0 rounded-full' />
+          <Skeleton className='size-6 rounded-md' />
         ) : null}
         {displayLogo}
       </div>

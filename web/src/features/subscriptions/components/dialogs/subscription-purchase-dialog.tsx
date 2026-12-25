@@ -26,6 +26,7 @@ import { GroupBadge } from '@/components/group-badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
+import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { formatQuota } from '@/lib/format'
@@ -67,6 +68,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
   const { currency } = useSystemConfig()
   const [paying, setPaying] = useState(false)
   const [selectedEpayMethod, setSelectedEpayMethod] = useState('')
+  const [seatByPlan, setSeatByPlan] = useState<Record<number, number>>({})
 
   useEffect(() => {
     if (props.open && props.epayMethods && props.epayMethods.length > 0) {
@@ -79,6 +81,14 @@ export function SubscriptionPurchaseDialog(props: Props) {
   const plan = props.plan?.plan
   if (!plan) return null
 
+  const isEnterpriseSeat = plan.plan_type === 'enterprise_seat'
+  const minSeats = Math.max(1, Number(plan.min_seats || 1))
+  const maxSeats = Math.max(0, Number(plan.max_seats || 0))
+  const seatQuantity = seatByPlan[plan.id] ?? minSeats
+  const effectiveSeats = isEnterpriseSeat
+    ? Math.max(minSeats, maxSeats > 0 ? Math.min(seatQuantity, maxSeats) : seatQuantity)
+    : 1
+
   const hasStripe = props.enableStripe && !!plan.stripe_price_id
   const hasCreem = props.enableCreem && !!plan.creem_product_id
   const hasWaffoPancake =
@@ -86,16 +96,20 @@ export function SubscriptionPurchaseDialog(props: Props) {
   const hasEpay =
     props.enableOnlineTopUp && (props.epayMethods || []).length > 0
   const hasAnyPayment = hasStripe || hasCreem || hasWaffoPancake || hasEpay
-  const totalAmount = Number(plan.total_amount || 0)
-  const price = Number(plan.price_amount || 0).toFixed(2)
+  const perUnitQuota =
+    isEnterpriseSeat && Number(plan.per_seat_quota || 0) > 0
+      ? Number(plan.per_seat_quota || 0)
+      : Number(plan.total_amount || 0)
+  const totalAmount = isEnterpriseSeat
+    ? perUnitQuota * effectiveSeats
+    : Number(plan.total_amount || 0)
+  const totalMoney = Number(plan.price_amount || 0) * effectiveSeats
+  const price = totalMoney.toFixed(2)
   const quotaPerUnit =
     currency?.quotaPerUnit && currency.quotaPerUnit > 0
       ? currency.quotaPerUnit
       : DEFAULT_CURRENCY_CONFIG.quotaPerUnit
-  const balanceCost = Math.max(
-    0,
-    Math.ceil(Number(plan.price_amount || 0) * quotaPerUnit)
-  )
+  const balanceCost = Math.max(0, Math.ceil(totalMoney * quotaPerUnit))
   const userQuota = Math.max(0, Number(props.userQuota || 0))
   const allowBalancePay = plan.allow_balance_pay !== false
   const insufficientBalance = userQuota < balanceCost
@@ -106,7 +120,10 @@ export function SubscriptionPurchaseDialog(props: Props) {
   const handlePayStripe = async () => {
     setPaying(true)
     try {
-      const res = await paySubscriptionStripe({ plan_id: plan.id })
+      const res = await paySubscriptionStripe({
+        plan_id: plan.id,
+        seat_quantity: effectiveSeats,
+      })
       if (res.message === 'success' && res.data?.pay_link) {
         window.open(res.data.pay_link, '_blank')
         toast.success(t('Payment page opened'))
@@ -281,6 +298,31 @@ export function SubscriptionPurchaseDialog(props: Props) {
                 {t('Upgrade Group')}
               </span>
               <GroupBadge group={plan.upgrade_group} />
+            </div>
+          )}
+          {isEnterpriseSeat && (
+            <div className='flex items-center justify-between gap-3 pt-1'>
+              <label
+                htmlFor='enterprise-seat-qty'
+                className='text-muted-foreground text-sm'
+              >
+                {t('Seats to Purchase')}
+              </label>
+              <Input
+                id='enterprise-seat-qty'
+                type='number'
+                min={minSeats}
+                max={maxSeats > 0 ? maxSeats : undefined}
+                value={effectiveSeats}
+                onChange={(e) => {
+                  const next = Math.max(
+                    minSeats,
+                    Number.parseInt(e.target.value, 10) || minSeats
+                  )
+                  setSeatByPlan((prev) => ({ ...prev, [plan.id]: next }))
+                }}
+                className='h-8 w-24 text-right'
+              />
             </div>
           )}
           <Separator />

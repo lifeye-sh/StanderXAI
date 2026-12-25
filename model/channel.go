@@ -26,25 +26,31 @@ import (
 )
 
 type Channel struct {
-	Id                 int     `json:"id"`
-	Type               int     `json:"type" gorm:"default:0"`
-	Key                string  `json:"key" gorm:"not null"`
-	OpenAIOrganization *string `json:"openai_organization"`
-	TestModel          *string `json:"test_model"`
-	Status             int     `json:"status" gorm:"default:1"`
-	Name               string  `json:"name" gorm:"index"`
-	Weight             *uint   `json:"weight" gorm:"default:0"`
-	CreatedTime        int64   `json:"created_time" gorm:"bigint"`
-	TestTime           int64   `json:"test_time" gorm:"bigint"`
-	ResponseTime       int     `json:"response_time"` // in milliseconds
-	BaseURL            *string `json:"base_url" gorm:"column:base_url;default:''"`
-	Other              string  `json:"other"`
-	Balance            float64 `json:"balance"` // in USD
-	BalanceUpdatedTime int64   `json:"balance_updated_time" gorm:"bigint"`
-	Models             string  `json:"models"`
-	Group              string  `json:"group" gorm:"type:varchar(64);default:'default'"`
-	UsedQuota          int64   `json:"used_quota" gorm:"bigint;default:0"`
-	ModelMapping       *string `json:"model_mapping" gorm:"type:text"`
+	Id                 int      `json:"id"`
+	Type               int      `json:"type" gorm:"default:0"`
+	Key                string   `json:"key" gorm:"not null"`
+	OpenAIOrganization *string  `json:"openai_organization"`
+	TestModel          *string  `json:"test_model"`
+	Status             int      `json:"status" gorm:"default:1"`
+	Name               string   `json:"name" gorm:"index"`
+	Weight             *uint    `json:"weight" gorm:"default:0"`
+	CreatedTime        int64    `json:"created_time" gorm:"bigint"`
+	TestTime           int64    `json:"test_time" gorm:"bigint"`
+	ResponseTime       int      `json:"response_time"` // in milliseconds
+	BaseURL            *string  `json:"base_url" gorm:"column:base_url;default:''"`
+	Other              string   `json:"other"`
+	Balance            float64  `json:"balance"` // in USD
+	BalanceUpdatedTime int64    `json:"balance_updated_time" gorm:"bigint"`
+	Models             string   `json:"models"`
+	Group              string   `json:"group" gorm:"type:varchar(64);default:'default'"`
+	UsedQuota          int64    `json:"used_quota" gorm:"bigint;default:0"`
+	CostRatio          *float64 `json:"cost_ratio" gorm:"type:decimal(10,4)"`
+	UsedCostQuota      int64    `json:"used_cost_quota" gorm:"bigint;default:0"`
+	KeyCipherVersion   int      `json:"key_cipher_version" gorm:"default:0"`
+	UpstreamRPM        int      `json:"upstream_rpm" gorm:"default:0"`
+	UpstreamTPM        int      `json:"upstream_tpm" gorm:"default:0"`
+	AutoDisabledAt     int64    `json:"auto_disabled_at" gorm:"bigint;default:0"`
+	ModelMapping       *string  `json:"model_mapping" gorm:"type:text"`
 	//MaxInputTokens     *int    `json:"max_input_tokens" gorm:"default:0"`
 	StatusCodeMapping *string `json:"status_code_mapping" gorm:"type:varchar(1024);default:''"`
 	Priority          *int64  `json:"priority" gorm:"bigint;default:0"`
@@ -190,6 +196,54 @@ func (c ChannelInfo) Value() (driver.Value, error) {
 // Scan implements sql.Scanner interface
 func (c *ChannelInfo) Scan(value any) error {
 	return common.Unmarshal(jsonScanBytes(value), c)
+}
+
+func (channel *Channel) EffectiveCostRatio() float64 {
+	if channel == nil || channel.CostRatio == nil {
+		return 1.0
+	}
+	if *channel.CostRatio <= 0 {
+		return 0
+	}
+	return *channel.CostRatio
+}
+
+func (channel *Channel) BeforeSave(_ *gorm.DB) error {
+	if channel == nil || channel.Key == "" || !common.IsChannelKeyEncryptionConfigured() {
+		return nil
+	}
+	encrypted, err := common.EncryptChannelKey(channel.Key)
+	if err != nil {
+		return err
+	}
+	channel.Key = encrypted
+	if strings.HasPrefix(encrypted, common.ChannelKeyCipherPrefix) {
+		channel.KeyCipherVersion = 1
+	}
+	return nil
+}
+
+func (channel *Channel) decryptKeyInMemory() {
+	if channel == nil || !strings.HasPrefix(channel.Key, common.ChannelKeyCipherPrefix) {
+		return
+	}
+	plain, err := common.DecryptChannelKey(channel.Key)
+	if err != nil {
+		common.SysError(common.LogText("failed to decrypt channel #%d key: %s", channel.Id, err.Error()))
+		return
+	}
+	channel.Key = plain
+	channel.Keys = nil
+}
+
+func (channel *Channel) AfterSave(_ *gorm.DB) error {
+	channel.decryptKeyInMemory()
+	return nil
+}
+
+func (channel *Channel) AfterFind(_ *gorm.DB) error {
+	channel.decryptKeyInMemory()
+	return nil
 }
 
 func (channel *Channel) GetKeys() []string {
@@ -1089,6 +1143,24 @@ func updateChannelUsedQuota(id int, quota int) {
 	err := DB.Model(&Channel{}).Where("id = ?", id).Update("used_quota", gorm.Expr("used_quota + ?", quota)).Error
 	if err != nil {
 		common.SysLog(common.LogText("failed to update channel used quota: channel_id=%d, delta_quota=%d, error=%v", id, quota, err))
+	}
+}
+
+func UpdateChannelUsedCostQuota(id int, costQuota int) {
+	if id <= 0 || costQuota == 0 {
+		return
+	}
+	if common.BatchUpdateEnabled {
+		addNewRecord(BatchUpdateTypeChannelUsedCostQuota, id, costQuota)
+		return
+	}
+	updateChannelUsedCostQuota(id, costQuota)
+}
+
+func updateChannelUsedCostQuota(id int, costQuota int) {
+	err := DB.Model(&Channel{}).Where("id = ?", id).Update("used_cost_quota", gorm.Expr("used_cost_quota + ?", costQuota)).Error
+	if err != nil {
+		common.SysLog(common.LogText("failed to update channel used cost quota: channel_id=%d, delta_cost=%d, error=%v", id, costQuota, err))
 	}
 }
 

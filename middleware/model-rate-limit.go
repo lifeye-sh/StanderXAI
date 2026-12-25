@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -169,9 +170,87 @@ func modelRequestSucceeded(c *gin.Context) bool {
 	return c.Writer.Status() < 400 && !status.ResponseFailed()
 }
 
+type tokenMinuteWindow struct {
+	minuteUnix int64
+	requests   int
+	tokens     int
+}
+
+var (
+	tokenRateMu      sync.Mutex
+	tokenRateWindows = make(map[int]*tokenMinuteWindow)
+)
+
+func enforcePerTokenRpmTpm(c *gin.Context) bool {
+	rpmLimit := c.GetInt("token_rpm_limit")
+	tpmLimit := c.GetInt("token_tpm_limit")
+	tokenId := c.GetInt("token_id")
+	if tokenId <= 0 || (rpmLimit <= 0 && tpmLimit <= 0) {
+		return true
+	}
+	estTokens := common.GetContextKeyInt(c, constant.ContextKeyEstimatedTokens)
+	if estTokens <= 0 {
+		estTokens = 1
+	}
+	nowMin := time.Now().Unix() / 60
+
+	if common.RedisEnabled && common.RDB != nil {
+		ctx := context.Background()
+		if rpmLimit > 0 {
+			rpmKey := fmt.Sprintf("rateLimit:tok_rpm:%d:%d", tokenId, nowMin)
+			cnt, err := common.RDB.Incr(ctx, rpmKey).Result()
+			if err == nil {
+				if cnt == 1 {
+					common.RDB.Expire(ctx, rpmKey, 70*time.Second)
+				}
+				if int(cnt) > rpmLimit {
+					abortWithOpenAiMessage(c, http.StatusTooManyRequests, fmt.Sprintf("API key RPM limit exceeded (%d requests/min)", rpmLimit))
+					return false
+				}
+			}
+		}
+		if tpmLimit > 0 {
+			tpmKey := fmt.Sprintf("rateLimit:tok_tpm:%d:%d", tokenId, nowMin)
+			tokCnt, err := common.RDB.IncrBy(ctx, tpmKey, int64(estTokens)).Result()
+			if err == nil {
+				if tokCnt == int64(estTokens) {
+					common.RDB.Expire(ctx, tpmKey, 70*time.Second)
+				}
+				if int(tokCnt) > tpmLimit {
+					abortWithOpenAiMessage(c, http.StatusTooManyRequests, fmt.Sprintf("API key TPM limit exceeded (%d tokens/min)", tpmLimit))
+					return false
+				}
+			}
+		}
+		return true
+	}
+
+	tokenRateMu.Lock()
+	defer tokenRateMu.Unlock()
+	win, ok := tokenRateWindows[tokenId]
+	if !ok || win.minuteUnix != nowMin {
+		win = &tokenMinuteWindow{minuteUnix: nowMin}
+		tokenRateWindows[tokenId] = win
+	}
+	if rpmLimit > 0 && win.requests+1 > rpmLimit {
+		abortWithOpenAiMessage(c, http.StatusTooManyRequests, fmt.Sprintf("API key RPM limit exceeded (%d requests/min)", rpmLimit))
+		return false
+	}
+	if tpmLimit > 0 && win.tokens+estTokens > tpmLimit {
+		abortWithOpenAiMessage(c, http.StatusTooManyRequests, fmt.Sprintf("API key TPM limit exceeded (%d tokens/min)", tpmLimit))
+		return false
+	}
+	win.requests++
+	win.tokens += estTokens
+	return true
+}
+
 // ModelRequestRateLimit 模型请求限流中间件
 func ModelRequestRateLimit() func(c *gin.Context) {
 	return func(c *gin.Context) {
+		if !enforcePerTokenRpmTpm(c) {
+			return
+		}
 		// 在每个请求时检查是否启用限流
 		if !setting.ModelRequestRateLimitEnabled {
 			c.Next()

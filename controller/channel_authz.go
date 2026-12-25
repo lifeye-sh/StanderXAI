@@ -88,6 +88,9 @@ var channelReadOnlyFields = map[string]struct{}{
 	"balance":              {},
 	"balance_updated_time": {},
 	"used_quota":           {},
+	"used_cost_quota":      {},
+	"key_cipher_version":   {},
+	"auto_disabled_at":     {},
 	"balance_detail":       {},
 }
 
@@ -110,6 +113,15 @@ func clearChannelReadOnlyFields(channel *PatchChannel, requestData map[string]an
 	if _, ok := requestData["used_quota"]; ok {
 		channel.UsedQuota = 0
 	}
+	if _, ok := requestData["used_cost_quota"]; ok {
+		channel.UsedCostQuota = 0
+	}
+	if _, ok := requestData["key_cipher_version"]; ok {
+		channel.KeyCipherVersion = 0
+	}
+	if _, ok := requestData["auto_disabled_at"]; ok {
+		channel.AutoDisabledAt = 0
+	}
 	if _, ok := requestData["balance_detail"]; ok {
 		channel.BalanceDetail = nil
 	}
@@ -126,6 +138,9 @@ var channelNonSensitiveFields = map[string]struct{}{
 	"test_model":          {},
 	"name":                {},
 	"weight":              {},
+	"cost_ratio":          {},
+	"upstream_rpm":        {},
+	"upstream_tpm":        {},
 	"models":              {},
 	"group":               {},
 	"model_mapping":       {},

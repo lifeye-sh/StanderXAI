@@ -30,6 +30,8 @@ import (
 type BillingSession struct {
 	relayInfo        *relaycommon.RelayInfo
 	funding          FundingSource
+	billingUserId    int    // 实际扣费主体（个人为自身，企业坐席为 parent_user_id）
+	seatReserved     int    // 企业坐席周期配额已预扣量
 	preConsumedQuota int    // 实际预扣额度（信任用户可能为 0）
 	tokenConsumed    int    // 令牌额度实际扣减量
 	extraReserved    int    // 发送前补充预扣的额度（订阅退款时需要单独回滚）
@@ -76,7 +78,19 @@ func (s *BillingSession) Settle(actualQuota int) error {
 				s.relayInfo.UserId, s.relayInfo.TokenId, delta, tokenErr.Error()))
 		}
 	}
-	// 3) 更新 relayInfo 上的订阅 PostDelta（用于日志），按实际生效的差额计
+	// 3) 调整企业坐席周期已用配额（如适用）
+	if s.relayInfo.AccountType == common.AccountTypeEnterpriseSeat && s.relayInfo.UserId > 0 {
+		seatDelta := actualQuota - s.seatReserved
+		if seatDelta != 0 {
+			model.AdjustEnterpriseSeatQuota(s.relayInfo.UserId, seatDelta)
+			s.seatReserved = actualQuota
+		}
+	}
+	// 4) 触发钱包自动续充检测（如适用）
+	if s.funding.Source() == BillingSourceWallet && actualQuota > 0 && s.billingUserId > 0 {
+		TriggerAutoRechargeIfNeeded(s.billingUserId)
+	}
+	// 5) 更新 relayInfo 上的订阅 PostDelta（用于日志），按实际生效的差额计
 	if sub, ok := s.funding.(*SubscriptionFunding); ok {
 		s.relayInfo.SubscriptionPostDelta += sub.settledDelta
 	}
@@ -105,6 +119,9 @@ func (s *BillingSession) Refund(c *gin.Context) {
 	tokenKey := s.relayInfo.TokenKey
 	isPlayground := s.relayInfo.IsPlayground
 	tokenConsumed := s.tokenConsumed
+	seatReserved := s.seatReserved
+	seatUserId := s.relayInfo.UserId
+	isSeat := s.relayInfo.AccountType == common.AccountTypeEnterpriseSeat
 	extraReserved := s.extraReserved
 	subscriptionId := s.relayInfo.SubscriptionId
 	funding := s.funding
@@ -124,6 +141,10 @@ func (s *BillingSession) Refund(c *gin.Context) {
 			if err := model.IncreaseTokenQuota(tokenId, tokenKey, tokenConsumed); err != nil {
 				common.SysLog(common.LogText("error refunding token quota: %s", err.Error()))
 			}
+		}
+		// 3) 退还企业坐席周期预扣配额
+		if isSeat && seatReserved > 0 && seatUserId > 0 {
+			model.AdjustEnterpriseSeatQuota(seatUserId, -seatReserved)
 		}
 	})
 }
@@ -184,7 +205,18 @@ func (s *BillingSession) reserve(targetQuota int, requireAvailableQuota bool) er
 	if err := s.reserveFunding(delta, requireAvailableQuota); err != nil {
 		return err
 	}
+	if s.relayInfo.AccountType == common.AccountTypeEnterpriseSeat && delta > 0 {
+		if seatErr := model.ReserveEnterpriseSeatQuota(s.relayInfo.UserId, delta); seatErr != nil {
+			s.rollbackFundingReserve(delta)
+			return types.NewErrorWithStatusCode(seatErr, types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+		}
+		s.seatReserved += delta
+	}
 	if err := s.reserveToken(delta); err != nil {
+		if s.relayInfo.AccountType == common.AccountTypeEnterpriseSeat && delta > 0 {
+			model.AdjustEnterpriseSeatQuota(s.relayInfo.UserId, -delta)
+			s.seatReserved -= delta
+		}
 		s.rollbackFundingReserve(delta)
 		return err
 	}
@@ -217,9 +249,31 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 		logger.LogInfo(c, common.LogText("user %d needs pre-consume %s (funding=%s)", s.relayInfo.UserId, logger.FormatQuota(effectiveQuota), s.funding.Source()))
 	}
 
+	// ---- 0) 企业坐席周期配额上限检查 ----
+	checkSeatQuota := quota
+	if checkSeatQuota <= 0 && s.funding.Source() == BillingSourceSubscription {
+		checkSeatQuota = 1
+	}
+	if s.relayInfo.AccountType == common.AccountTypeEnterpriseSeat && checkSeatQuota > 0 {
+		if seatErr := model.ReserveEnterpriseSeatQuota(s.relayInfo.UserId, checkSeatQuota); seatErr != nil {
+			return types.NewErrorWithStatusCode(
+				errors.New("Enterprise seat quota limit reached for the current billing cycle"),
+				types.ErrorCodeInsufficientUserQuota,
+				http.StatusForbidden,
+				types.ErrOptionWithSkipRetry(),
+				types.ErrOptionWithNoRecordErrorLog(),
+			)
+		}
+		s.seatReserved = checkSeatQuota
+	}
+
 	// ---- 1) 预扣令牌额度 ----
 	if effectiveQuota > 0 {
 		if err := PreConsumeTokenQuota(s.relayInfo, effectiveQuota); err != nil {
+			if s.seatReserved > 0 {
+				model.AdjustEnterpriseSeatQuota(s.relayInfo.UserId, -s.seatReserved)
+				s.seatReserved = 0
+			}
 			return types.NewErrorWithStatusCode(err, types.ErrorCodePreConsumeTokenQuotaFailed, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 		}
 		s.tokenConsumed = effectiveQuota
@@ -227,6 +281,10 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 
 	// ---- 2) 预扣资金来源 ----
 	if err := s.funding.PreConsume(effectiveQuota); err != nil {
+		if s.seatReserved > 0 {
+			model.AdjustEnterpriseSeatQuota(s.relayInfo.UserId, -s.seatReserved)
+			s.seatReserved = 0
+		}
 		// 预扣费失败，回滚令牌额度
 		if s.tokenConsumed > 0 && !s.relayInfo.IsPlayground {
 			if rollbackErr := model.IncreaseTokenQuota(s.relayInfo.TokenId, s.relayInfo.TokenKey, s.tokenConsumed); rollbackErr != nil {
@@ -237,7 +295,7 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 		}
 		// TODO: model 层应定义哨兵错误（如 ErrNoActiveSubscription），用 errors.Is 替代字符串匹配
 		if errors.Is(err, ErrInsufficientWalletQuota) {
-			userQuota, quotaErr := model.GetUserQuota(s.relayInfo.UserId, false)
+			userQuota, quotaErr := model.GetUserQuota(s.billingUserId, false)
 			if quotaErr != nil {
 				userQuota = 0
 			}
@@ -391,11 +449,23 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 		return nil, types.NewError(fmt.Errorf("relayInfo is nil"), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())
 	}
 
-	pref := common.NormalizeBillingPreference(relayInfo.UserSetting.BillingPreference)
+	payerId := relayInfo.BillingUserId
+	if payerId <= 0 {
+		payerId = ResolveBillingUserId(c, relayInfo.UserId)
+		relayInfo.BillingUserId = payerId
+	}
 
-	// 钱包路径需要先检查用户额度
+	billingSetting := relayInfo.UserSetting
+	if payerId != relayInfo.UserId && payerId > 0 {
+		if parentSetting, err := model.GetUserSetting(payerId, false); err == nil {
+			billingSetting = parentSetting
+		}
+	}
+	pref := common.NormalizeBillingPreference(billingSetting.BillingPreference)
+
+	// 钱包路径需要先检查实际扣费主体（个人或企业主账号）额度
 	tryWallet := func() (*BillingSession, *types.NewAPIError) {
-		userQuota, err := model.GetUserQuota(relayInfo.UserId, false)
+		userQuota, err := model.GetUserQuota(payerId, false)
 		if err != nil {
 			return nil, types.NewError(err, types.ErrorCodeQueryDataError, types.ErrOptionWithSkipRetry())
 		}
@@ -414,9 +484,10 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 		relayInfo.UserQuota = userQuota
 
 		session := &BillingSession{
-			relayInfo: relayInfo,
-			funding:   &WalletFunding{userId: relayInfo.UserId},
-			lang:      i18n.StatedLang(c),
+			relayInfo:     relayInfo,
+			billingUserId: payerId,
+			funding:       &WalletFunding{userId: payerId},
+			lang:          i18n.StatedLang(c),
 		}
 		if apiErr := session.preConsume(c, preConsumedQuota); apiErr != nil {
 			return nil, apiErr
@@ -430,11 +501,12 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 			subConsume = 1
 		}
 		session := &BillingSession{
-			relayInfo: relayInfo,
-			lang:      i18n.StatedLang(c),
+			relayInfo:     relayInfo,
+			billingUserId: payerId,
+			lang:          i18n.StatedLang(c),
 			funding: &SubscriptionFunding{
 				requestId: relayInfo.RequestId,
-				userId:    relayInfo.UserId,
+				userId:    payerId,
 				modelName: relayInfo.GetBillingModelName(),
 				amount:    subConsume,
 			},
@@ -464,7 +536,7 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 	case "subscription_first":
 		fallthrough
 	default:
-		hasSub, subCheckErr := model.HasActiveUserSubscription(relayInfo.UserId)
+		hasSub, subCheckErr := model.HasActiveUserSubscription(payerId)
 		if subCheckErr != nil {
 			return nil, types.NewError(subCheckErr, types.ErrorCodeQueryDataError, types.ErrOptionWithSkipRetry())
 		}
@@ -475,7 +547,7 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 		if apiErr != nil {
 			if apiErr.GetErrorCode() == types.ErrorCodeInsufficientUserQuota {
 				// 仅当用户的活跃订阅允许钱包回退时才回退到钱包，否则返回订阅额度不足错误
-				allowOverflow, overflowErr := model.UserActiveSubscriptionsAllowWalletOverflow(relayInfo.UserId)
+				allowOverflow, overflowErr := model.UserActiveSubscriptionsAllowWalletOverflow(payerId)
 				if overflowErr != nil {
 					return nil, types.NewError(overflowErr, types.ErrorCodeQueryDataError, types.ErrOptionWithSkipRetry())
 				}

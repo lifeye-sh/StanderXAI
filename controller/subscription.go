@@ -100,6 +100,10 @@ func SubscriptionRequestBalancePay(c *gin.Context) {
 	if !requirePaymentCompliance(c) {
 		return
 	}
+	if c.GetInt("account_type") == common.AccountTypeEnterpriseSeat {
+		common.ApiErrorT(c, "Enterprise seat members cannot purchase subscriptions directly")
+		return
+	}
 
 	userId := c.GetInt("id")
 	var req SubscriptionBalancePayRequest
@@ -180,9 +184,18 @@ func AdminCreateSubscriptionPlan(c *gin.Context) {
 		common.ApiErrorT(c, "Purchase limit cannot be negative")
 		return
 	}
-	if req.Plan.TotalAmount < 0 {
+	if req.Plan.TotalAmount < 0 || req.Plan.PerSeatQuota < 0 {
 		common.ApiErrorT(c, "Total quota cannot be negative")
 		return
+	}
+	if req.Plan.PlanType != model.SubscriptionPlanTypeEnterpriseSeat {
+		req.Plan.PlanType = model.SubscriptionPlanTypePersonal
+	}
+	if req.Plan.MinSeats <= 0 {
+		req.Plan.MinSeats = 1
+	}
+	if req.Plan.MaxSeats < 0 {
+		req.Plan.MaxSeats = 0
 	}
 	req.Plan.UpgradeGroup = strings.TrimSpace(req.Plan.UpgradeGroup)
 	if req.Plan.UpgradeGroup != "" {
@@ -254,9 +267,18 @@ func AdminUpdateSubscriptionPlan(c *gin.Context) {
 		common.ApiErrorT(c, "Purchase limit cannot be negative")
 		return
 	}
-	if req.Plan.TotalAmount < 0 {
+	if req.Plan.TotalAmount < 0 || req.Plan.PerSeatQuota < 0 {
 		common.ApiErrorT(c, "Total quota cannot be negative")
 		return
+	}
+	if req.Plan.PlanType != model.SubscriptionPlanTypeEnterpriseSeat {
+		req.Plan.PlanType = model.SubscriptionPlanTypePersonal
+	}
+	if req.Plan.MinSeats <= 0 {
+		req.Plan.MinSeats = 1
+	}
+	if req.Plan.MaxSeats < 0 {
+		req.Plan.MaxSeats = 0
 	}
 	req.Plan.UpgradeGroup = strings.TrimSpace(req.Plan.UpgradeGroup)
 	if req.Plan.UpgradeGroup != "" {
@@ -295,6 +317,10 @@ func AdminUpdateSubscriptionPlan(c *gin.Context) {
 			"waffo_pancake_product_id":   req.Plan.WaffoPancakeProductId,
 			"max_purchase_per_user":      req.Plan.MaxPurchasePerUser,
 			"total_amount":               req.Plan.TotalAmount,
+			"plan_type":                  req.Plan.PlanType,
+			"min_seats":                  req.Plan.MinSeats,
+			"max_seats":                  req.Plan.MaxSeats,
+			"per_seat_quota":             req.Plan.PerSeatQuota,
 			"upgrade_group":              req.Plan.UpgradeGroup,
 			"downgrade_group":            req.Plan.DowngradeGroup,
 			"quota_reset_period":         req.Plan.QuotaResetPeriod,

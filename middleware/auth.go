@@ -358,17 +358,31 @@ func authorizationToken(header string) (string, bool) {
 
 func setDashboardAuthContext(c *gin.Context, user *model.UserBase, identity service.AuthIdentity, useAccessToken bool) {
 	c.Header("Auth-Version", "864b7076dbcd0a3c01b5520316720ebf")
+	effectiveGroup := user.Group
+	if user.AccountType == common.AccountTypeEnterpriseSeat && user.ParentUserId > 0 {
+		if parentUser, err := model.GetUserCache(user.ParentUserId); err == nil && parentUser != nil {
+			if (effectiveGroup == "" || effectiveGroup == "default") && parentUser.Group != "" {
+				effectiveGroup = parentUser.Group
+			}
+		}
+	}
 	c.Set("username", user.Username)
 	c.Set("role", user.Role)
 	c.Set("id", user.Id)
-	c.Set("group", user.Group)
-	c.Set("user_group", user.Group)
+	c.Set("group", effectiveGroup)
+	c.Set("user_group", effectiveGroup)
+	c.Set("account_type", user.AccountType)
+	c.Set("parent_user_id", user.ParentUserId)
+	c.Set("billing_user_id", user.BillingUserId())
 	c.Set("use_access_token", useAccessToken)
 	c.Set("session_id", identity.SessionID)
 	c.Set("auth_version", identity.UserAuthVersion)
 	c.Set("session_version", identity.SessionVersion)
 	c.Set(authIdentityContextKey, identity)
 	user.WriteContext(c)
+	if effectiveGroup != user.Group {
+		common.SetContextKey(c, constant.ContextKeyUserGroup, effectiveGroup)
+	}
 }
 
 // abortWithWebMessage answers a web console request; the web console
@@ -523,6 +537,14 @@ func TokenAuthReadOnly() func(c *gin.Context) {
 			c.Abort()
 			return
 		}
+		if userCache.AccountType == common.AccountTypeEnterpriseSeat && userCache.ParentUserId > 0 {
+			parentCache, parentErr := model.GetUserCache(userCache.ParentUserId)
+			if parentErr != nil || parentCache == nil || parentCache.Status != common.UserStatusEnabled {
+				common.ApiErrorStatus(c, http.StatusForbidden, errors.New(common.TranslateMessage(c, i18n.MsgAuthUserBanned)))
+				c.Abort()
+				return
+			}
+		}
 
 		c.Set("id", token.UserId)
 		c.Set("token_id", token.Id)
@@ -631,6 +653,17 @@ func TokenAuth() func(c *gin.Context) {
 		userCache.WriteContext(c)
 
 		userGroup := userCache.Group
+		if userCache.AccountType == common.AccountTypeEnterpriseSeat && userCache.ParentUserId > 0 {
+			parentCache, parentErr := model.GetUserCache(userCache.ParentUserId)
+			if parentErr != nil || parentCache == nil || parentCache.Status != common.UserStatusEnabled {
+				abortTokenAuthMessage(c, http.StatusForbidden, common.TranslateMessage(c, i18n.MsgAuthUserBanned))
+				return
+			}
+			if (userGroup == "" || userGroup == "default") && parentCache.Group != "" {
+				userGroup = parentCache.Group
+				common.SetContextKey(c, constant.ContextKeyUserGroup, userGroup)
+			}
+		}
 		tokenGroup := token.Group
 		if tokenGroup != "" {
 			// check common.UserUsableGroups[userGroup]
@@ -692,6 +725,12 @@ func SetupContextForToken(c *gin.Context, token *model.Token, parts ...string) e
 	c.Set("token_unlimited_quota", token.UnlimitedQuota)
 	if !token.UnlimitedQuota {
 		c.Set("token_quota", token.RemainQuota)
+	}
+	if token.RpmLimit > 0 {
+		c.Set("token_rpm_limit", token.RpmLimit)
+	}
+	if token.TpmLimit > 0 {
+		c.Set("token_tpm_limit", token.TpmLimit)
 	}
 	if token.ModelLimitsEnabled {
 		c.Set("token_model_limit_enabled", true)

@@ -152,6 +152,7 @@ export function SubscriptionsMutateDrawer({
 
   const durationUnit = form.watch('duration_unit')
   const resetPeriod = form.watch('quota_reset_period')
+  const planType = form.watch('plan_type')
   // Gate "+ Create on Pancake" on the same checks the mint handler runs.
   const watchedTitle = form.watch('title')
   const watchedPrice = form.watch('price_amount')
@@ -398,6 +399,117 @@ export function SubscriptionsMutateDrawer({
                     </FormItem>
                   )}
                 />
+              </div>
+
+              <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+                <FormField
+                  control={form.control}
+                  name='plan_type'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Plan Type')}</FormLabel>
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      >
+                        <FormControl>
+                          <SelectTrigger className='w-full'>
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value='personal'>
+                              {t('Personal Plan')}
+                            </SelectItem>
+                            <SelectItem value='enterprise_seat'>
+                              {t('Enterprise Per-Seat Plan')}
+                            </SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {planType === 'enterprise_seat' && (
+                  <>
+                    <FormField
+                      control={form.control}
+                      name='min_seats'
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t('Minimum Seats')}</FormLabel>
+                          <FormControl>
+                            <Input
+                              {...field}
+                              type='number'
+                              min={1}
+                              onChange={(e) =>
+                                field.onChange(
+                                  Math.max(
+                                    1,
+                                    Number.parseInt(e.target.value, 10) || 1
+                                  )
+                                )
+                              }
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name='max_seats'
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t('Maximum Seats (0 = Unlimited)')}</FormLabel>
+                          <FormControl>
+                            <Input
+                              {...field}
+                              type='number'
+                              min={0}
+                              onChange={(e) =>
+                                field.onChange(
+                                  Math.max(
+                                    0,
+                                    Number.parseInt(e.target.value, 10) || 0
+                                  )
+                                )
+                              }
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name='per_seat_quota'
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t('Shared Quota Per Seat')}</FormLabel>
+                          <FormControl>
+                            <Input
+                              {...field}
+                              type='number'
+                              min={0}
+                              step='0.01'
+                              onChange={(e) =>
+                                field.onChange(
+                                  Number.parseFloat(e.target.value) || 0
+                                )
+                              }
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </>
+                )}
               </div>
 
               <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>

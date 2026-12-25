@@ -110,11 +110,16 @@ For commercial licensing, please contact support@quantumnous.com
     @apply overflow-x-hidden font-sans;
   }
   body {
-    @apply bg-background text-foreground has-[div[data-variant='inset']]:bg-sidebar min-h-svh w-full;
+    @apply bg-background text-foreground min-h-svh w-full;
     /* Font is driven by the theme's font axis via `--font-body`
      * (defined in theme.css, swapped by `[data-theme-font='...']` blocks
      * in theme-presets.css). Defaults to the browser's sans-serif. */
     font-family: var(--font-body);
+  }
+
+  /* Keep preset inset framing for explicit non-default presets */
+  body[data-theme-preset]:has(div[data-variant='inset']) {
+    background-color: var(--sidebar);
   }
 
   /* Keep sticky headers stable while primitives lock body scrolling. */
@@ -744,4 +749,87 @@ For commercial licensing, please contact support@quantumnous.com
   .auto-group-flow-border {
     display: none;
   }
+}
+
+/* ── STANDER Scheme C: Obsidian Cobalt Split Cockpit ──────────────────────
+ * Scoped to the default preset (`body:not([data-theme-preset])`) so users
+ * switching to another preset in ConfigDrawer keep that preset's palette. */
+body:not([data-theme-preset]) [data-sidebar='sidebar'] {
+  background: linear-gradient(180deg, #081330 0%, #0e2154 55%, #122966 100%);
+  border-color: rgba(147, 197, 253, 0.16);
+}
+
+.dark body:not([data-theme-preset]) [data-sidebar='sidebar'] {
+  background: linear-gradient(180deg, #050a18 0%, #091536 100%);
+  border-color: rgba(59, 130, 246, 0.22);
+}
+
+/* Signal Amber active vertical rail on active sidebar navigation items */
+body:not([data-theme-preset]) [data-sidebar='menu-button'][data-active],
+body:not([data-theme-preset]) [data-sidebar='menu-sub-button'][data-active] {
+  position: relative;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.dark body:not([data-theme-preset]) [data-sidebar='menu-button'][data-active],
+.dark
+  body:not([data-theme-preset])
+  [data-sidebar='menu-sub-button'][data-active] {
+  background: rgba(59, 130, 246, 0.22);
+}
+
+body:not([data-theme-preset]) [data-sidebar='menu-button'][data-active]::before,
+body:not([data-theme-preset])
+  [data-sidebar='menu-sub-button'][data-active]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 5px;
+  bottom: 5px;
+  width: 3px;
+  border-radius: 9999px;
+  background: #f59e0b;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
+}
+
+/* Crisp hover contrast on the Royal Navy sidebar */
+body:not([data-theme-preset]) [data-sidebar='menu-button']:hover,
+body:not([data-theme-preset]) [data-sidebar='menu-sub-button']:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+/* Inset sidebar container sits cleanly flush with rounded royal navy frame */
+body:not([data-theme-preset]) [data-variant='inset'] [data-slot='sidebar-inner'] {
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px -10px rgba(8, 19, 48, 0.45);
+  border: 1px solid rgba(147, 197, 253, 0.16);
+}
+
+/* Crisp telemetry tabular numerals & subtle cobalt-to-amber top accent on cards */
+body:not([data-theme-preset]) table {
+  font-variant-numeric: tabular-nums;
+}
+
+body:not([data-theme-preset]) [data-slot='card'] {
+  border-radius: var(--radius);
+  box-shadow:
+    0 1px 2px rgba(11, 22, 51, 0.04),
+    0 6px 18px -6px rgba(11, 22, 51, 0.05);
+}
+
+.dark body:not([data-theme-preset]) [data-slot='card'] {
+  box-shadow:
+    0 1px 0 rgba(96, 165, 250, 0.12) inset,
+    0 8px 24px -8px rgba(0, 0, 0, 0.45);
+}
+
+/* Scheme C Split Auth Panel Grid Texture */
+.stander-cobalt-grid {
+  background-image:
+    linear-gradient(to right, rgba(147, 197, 253, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(147, 197, 253, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
 }

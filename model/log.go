@@ -58,6 +58,7 @@ func sanitizeClickHouseLikePattern(input string) (string, error) {
 type Log struct {
 	Id                int    `json:"id" gorm:"index:idx_created_at_id,priority:2;index:idx_user_id_id,priority:2"`
 	UserId            int    `json:"user_id" gorm:"index;index:idx_user_id_id,priority:1"`
+	BillingUserId     int    `json:"billing_user_id" gorm:"index;default:0"`
 	CreatedAt         int64  `json:"created_at" gorm:"bigint;index:idx_created_at_id,priority:1;index:idx_created_at_type"`
 	Type              int    `json:"type" gorm:"index:idx_created_at_type"`
 	Content           string `json:"content"`
@@ -65,6 +66,9 @@ type Log struct {
 	TokenName         string `json:"token_name" gorm:"index;default:''"`
 	ModelName         string `json:"model_name" gorm:"index;index:index_username_model_name,priority:1;default:''"`
 	Quota             int    `json:"quota" gorm:"default:0"`
+	PaidQuota         int64  `json:"paid_quota" gorm:"type:bigint;default:0"`
+	BonusQuota        int64  `json:"bonus_quota" gorm:"type:bigint;default:0"`
+	UpstreamCostQuota int64  `json:"upstream_cost_quota,omitempty" gorm:"type:bigint;default:0"`
 	PromptTokens      int    `json:"prompt_tokens" gorm:"default:0"`
 	CompletionTokens  int    `json:"completion_tokens" gorm:"default:0"`
 	UseTime           int    `json:"use_time" gorm:"default:0"`
@@ -115,6 +119,7 @@ func assignDisplayLogIds(logs []*Log, startIdx int) {
 func formatUserLogs(logs []*Log, startIdx int) {
 	for i := range logs {
 		logs[i].ChannelName = ""
+		logs[i].UpstreamCostQuota = 0
 		logs[i].formatForViewer(logOtherVisibilityUser)
 	}
 	assignDisplayLogIds(logs, startIdx)
@@ -330,18 +335,22 @@ func RecordErrorLog(c *gin.Context, userId int, channelId int, modelName string,
 }
 
 type RecordConsumeLogParams struct {
-	ChannelId        int               `json:"channel_id"`
-	PromptTokens     int               `json:"prompt_tokens"`
-	CompletionTokens int               `json:"completion_tokens"`
-	ModelName        string            `json:"model_name"`
-	TokenName        string            `json:"token_name"`
-	Quota            int               `json:"quota"`
-	Content          []*common.Message `json:"content"`
-	TokenId          int               `json:"token_id"`
-	UseTimeSeconds   int               `json:"use_time_seconds"`
-	IsStream         bool              `json:"is_stream"`
-	Group            string            `json:"group"`
-	Other            *LogOther         `json:"other"`
+	ChannelId         int               `json:"channel_id"`
+	BillingUserId     int               `json:"billing_user_id"`
+	PromptTokens      int               `json:"prompt_tokens"`
+	CompletionTokens  int               `json:"completion_tokens"`
+	ModelName         string            `json:"model_name"`
+	TokenName         string            `json:"token_name"`
+	Quota             int               `json:"quota"`
+	PaidQuota         int64             `json:"paid_quota"`
+	BonusQuota        int64             `json:"bonus_quota"`
+	UpstreamCostQuota int64             `json:"upstream_cost_quota"`
+	Content           []*common.Message `json:"content"`
+	TokenId           int               `json:"token_id"`
+	UseTimeSeconds    int               `json:"use_time_seconds"`
+	IsStream          bool              `json:"is_stream"`
+	Group             string            `json:"group"`
+	Other             *LogOther         `json:"other"`
 }
 
 func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams) {
@@ -366,22 +375,33 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 			needRecordIp = true
 		}
 	}
+	billingUserId := params.BillingUserId
+	if billingUserId <= 0 {
+		billingUserId = common.GetContextKeyInt(c, constant.ContextKeyBillingUserId)
+	}
+	if billingUserId <= 0 {
+		billingUserId = userId
+	}
 	log := &Log{
-		UserId:           userId,
-		Username:         username,
-		CreatedAt:        createdAt,
-		Type:             LogTypeConsume,
-		Content:          content,
-		PromptTokens:     params.PromptTokens,
-		CompletionTokens: params.CompletionTokens,
-		TokenName:        params.TokenName,
-		ModelName:        params.ModelName,
-		Quota:            params.Quota,
-		ChannelId:        params.ChannelId,
-		TokenId:          params.TokenId,
-		UseTime:          params.UseTimeSeconds,
-		IsStream:         params.IsStream,
-		Group:            params.Group,
+		UserId:            userId,
+		BillingUserId:     billingUserId,
+		Username:          username,
+		CreatedAt:         createdAt,
+		Type:              LogTypeConsume,
+		Content:           content,
+		PromptTokens:      params.PromptTokens,
+		CompletionTokens:  params.CompletionTokens,
+		TokenName:         params.TokenName,
+		ModelName:         params.ModelName,
+		Quota:             params.Quota,
+		PaidQuota:         params.PaidQuota,
+		BonusQuota:        params.BonusQuota,
+		UpstreamCostQuota: params.UpstreamCostQuota,
+		ChannelId:         params.ChannelId,
+		TokenId:           params.TokenId,
+		UseTime:           params.UseTimeSeconds,
+		IsStream:          params.IsStream,
+		Group:             params.Group,
 		Ip: func() string {
 			if needRecordIp {
 				return c.ClientIP()
@@ -406,9 +426,13 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 		}
 		LogQuotaData(QuotaDataLogParams{
 			UserID:              userId,
+			BillingUserID:       billingUserId,
 			Username:            username,
 			ModelName:           params.ModelName,
 			Quota:               params.Quota,
+			PaidQuota:           params.PaidQuota,
+			BonusQuota:          params.BonusQuota,
+			UpstreamCostQuota:   params.UpstreamCostQuota,
 			CreatedAt:           createdAt,
 			TokenUsed:           params.PromptTokens + params.CompletionTokens,
 			CacheReadTokens:     int64(cacheReadTokens),
@@ -422,16 +446,20 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 }
 
 type RecordTaskBillingLogParams struct {
-	UserId    int
-	LogType   int
-	Content   []*common.Message
-	ChannelId int
-	ModelName string
-	Quota     int
-	TokenId   int
-	Group     string
-	Other     *LogOther
-	NodeName  string // 任务发起节点；为空时回退当前节点
+	UserId            int
+	BillingUserId     int
+	LogType           int
+	Content           []*common.Message
+	ChannelId         int
+	ModelName         string
+	Quota             int
+	PaidQuota         int64
+	BonusQuota        int64
+	UpstreamCostQuota int64
+	TokenId           int
+	Group             string
+	Other             *LogOther
+	NodeName          string // 任务发起节点；为空时回退当前节点
 }
 
 func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
@@ -445,21 +473,29 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 			tokenName = token.Name
 		}
 	}
+	billingUserId := params.BillingUserId
+	if billingUserId <= 0 {
+		billingUserId = params.UserId
+	}
 	createdAt := common.GetTimestamp()
 	other := params.Other
 	log := &Log{
-		UserId:    params.UserId,
-		Username:  username,
-		CreatedAt: createdAt,
-		Type:      params.LogType,
-		Content:   other.setContent(params.Content),
-		TokenName: tokenName,
-		ModelName: params.ModelName,
-		Quota:     params.Quota,
-		ChannelId: params.ChannelId,
-		TokenId:   params.TokenId,
-		Group:     params.Group,
-		Other:     other.JSONString(),
+		UserId:            params.UserId,
+		BillingUserId:     billingUserId,
+		Username:          username,
+		CreatedAt:         createdAt,
+		Type:              params.LogType,
+		Content:           other.setContent(params.Content),
+		TokenName:         tokenName,
+		ModelName:         params.ModelName,
+		Quota:             params.Quota,
+		PaidQuota:         params.PaidQuota,
+		BonusQuota:        params.BonusQuota,
+		UpstreamCostQuota: params.UpstreamCostQuota,
+		ChannelId:         params.ChannelId,
+		TokenId:           params.TokenId,
+		Group:             params.Group,
+		Other:             other.JSONString(),
 	}
 	err := createLog(log)
 	if err != nil {
@@ -471,15 +507,19 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 			nodeName = common.NodeName
 		}
 		LogQuotaData(QuotaDataLogParams{
-			UserID:    params.UserId,
-			Username:  username,
-			ModelName: params.ModelName,
-			Quota:     params.Quota,
-			CreatedAt: createdAt,
-			UseGroup:  params.Group,
-			TokenID:   params.TokenId,
-			ChannelID: params.ChannelId,
-			NodeName:  nodeName,
+			UserID:            params.UserId,
+			BillingUserID:     billingUserId,
+			Username:          username,
+			ModelName:         params.ModelName,
+			Quota:             params.Quota,
+			PaidQuota:         params.PaidQuota,
+			BonusQuota:        params.BonusQuota,
+			UpstreamCostQuota: params.UpstreamCostQuota,
+			CreatedAt:         createdAt,
+			UseGroup:          params.Group,
+			TokenID:           params.TokenId,
+			ChannelID:         params.ChannelId,
+			NodeName:          nodeName,
 		})
 	}
 }

@@ -34,6 +34,11 @@ const (
 	SubscriptionResetCustom  = "custom"
 )
 
+const (
+	SubscriptionPlanTypePersonal       = "personal"
+	SubscriptionPlanTypeEnterpriseSeat = "enterprise_seat"
+)
+
 var (
 	ErrSubscriptionOrderNotFound      = errors.New("subscription order not found")
 	ErrSubscriptionOrderStatusInvalid = errors.New("subscription order status invalid")
@@ -194,6 +199,12 @@ type SubscriptionPlan struct {
 	// Total quota (amount in quota units, 0 = unlimited)
 	TotalAmount int64 `json:"total_amount" gorm:"type:bigint;not null;default:0"`
 
+	// Enterprise per-seat billing configuration (Mode B)
+	PlanType     string `json:"plan_type" gorm:"type:varchar(32);default:'personal'"`
+	MinSeats     int    `json:"min_seats" gorm:"type:int;default:1"`
+	MaxSeats     int    `json:"max_seats" gorm:"type:int;default:0"`
+	PerSeatQuota int64  `json:"per_seat_quota" gorm:"type:bigint;default:0"`
+
 	// Quota reset period for plan
 	QuotaResetPeriod        string `json:"quota_reset_period" gorm:"type:varchar(16);default:'never'"`
 	QuotaResetCustomSeconds int64  `json:"quota_reset_custom_seconds" gorm:"type:bigint;default:0"`
@@ -221,21 +232,45 @@ func (p *SubscriptionPlan) NormalizeDefaults() {
 	if p.AllowWalletOverflow == nil {
 		p.AllowWalletOverflow = common.GetPointer(true)
 	}
+	if strings.TrimSpace(p.PlanType) == "" {
+		p.PlanType = SubscriptionPlanTypePersonal
+	}
+	if p.MinSeats <= 0 {
+		p.MinSeats = 1
+	}
+}
+
+func (p *SubscriptionPlan) EffectiveQuotaForSeats(seatQty int) int64 {
+	qty := int64(max(1, seatQty))
+	if p.PlanType == SubscriptionPlanTypeEnterpriseSeat {
+		if p.PerSeatQuota > 0 {
+			return qty * p.PerSeatQuota
+		}
+		return qty * p.TotalAmount
+	}
+	return p.TotalAmount
 }
 
 // Subscription order (payment -> webhook -> create UserSubscription)
 type SubscriptionOrder struct {
-	Id     int     `json:"id"`
-	UserId int     `json:"user_id" gorm:"index"`
-	PlanId int     `json:"plan_id" gorm:"index"`
-	Money  float64 `json:"money"`
+	Id           int     `json:"id"`
+	UserId       int     `json:"user_id" gorm:"index"`
+	PlanId       int     `json:"plan_id" gorm:"index"`
+	SeatQuantity int     `json:"seat_quantity" gorm:"type:int;default:1"`
+	Money        float64 `json:"money"`
+	TaxAmount    float64 `json:"tax_amount" gorm:"type:decimal(10,2);default:0"`
+	GatewayFee   float64 `json:"gateway_fee" gorm:"type:decimal(10,2);default:0"`
+	NetAmount    float64 `json:"net_amount" gorm:"type:decimal(10,2);default:0"`
 
-	TradeNo         string `json:"trade_no" gorm:"unique;type:varchar(255);index"`
-	PaymentMethod   string `json:"payment_method" gorm:"type:varchar(50)"`
-	PaymentProvider string `json:"payment_provider" gorm:"type:varchar(50);default:''"`
-	Status          string `json:"status"`
-	CreateTime      int64  `json:"create_time"`
-	CompleteTime    int64  `json:"complete_time"`
+	TradeNo              string `json:"trade_no" gorm:"unique;type:varchar(255);index"`
+	PaymentMethod        string `json:"payment_method" gorm:"type:varchar(50)"`
+	PaymentProvider      string `json:"payment_provider" gorm:"type:varchar(50);default:''"`
+	Status               string `json:"status"`
+	CreateTime           int64  `json:"create_time"`
+	CompleteTime         int64  `json:"complete_time"`
+	StripeSubscriptionId string `json:"stripe_subscription_id" gorm:"type:varchar(128);default:''"`
+	StripeInvoiceId      string `json:"stripe_invoice_id" gorm:"type:varchar(128);default:''"`
+	InvoicePdfUrl        string `json:"invoice_pdf_url" gorm:"type:varchar(512);default:''"`
 
 	ProviderPayload string `json:"provider_payload" gorm:"type:text"`
 }
@@ -264,18 +299,22 @@ func GetSubscriptionOrderByTradeNo(tradeNo string) *SubscriptionOrder {
 
 // User subscription instance
 type UserSubscription struct {
-	Id     int `json:"id"`
-	UserId int `json:"user_id" gorm:"index;index:idx_user_sub_active,priority:1"`
-	PlanId int `json:"plan_id" gorm:"index"`
+	Id           int `json:"id"`
+	UserId       int `json:"user_id" gorm:"index;index:idx_user_sub_active,priority:1"`
+	PlanId       int `json:"plan_id" gorm:"index"`
+	SeatQuantity int `json:"seat_quantity" gorm:"type:int;default:1"`
 
 	AmountTotal int64 `json:"amount_total" gorm:"type:bigint;not null;default:0"`
 	AmountUsed  int64 `json:"amount_used" gorm:"type:bigint;not null;default:0"`
 
 	StartTime int64  `json:"start_time" gorm:"bigint"`
 	EndTime   int64  `json:"end_time" gorm:"bigint;index;index:idx_user_sub_active,priority:3"`
-	Status    string `json:"status" gorm:"type:varchar(32);index;index:idx_user_sub_active,priority:2"` // active/expired/cancelled
+	Status    string `json:"status" gorm:"type:varchar(32);index;index:idx_user_sub_active,priority:2"` // active/expired/cancelled/past_due
 
-	Source string `json:"source" gorm:"type:varchar(32);default:'order'"` // order/admin
+	Source               string `json:"source" gorm:"type:varchar(32);default:'order'"` // order/admin
+	StripeSubscriptionId string `json:"stripe_subscription_id" gorm:"type:varchar(128);index;default:''"`
+	StripeItemId         string `json:"stripe_item_id" gorm:"type:varchar(128);default:''"`
+	CancelAtPeriodEnd    bool   `json:"cancel_at_period_end" gorm:"column:cancel_at_period_end"`
 
 	LastResetTime int64 `json:"last_reset_time" gorm:"type:bigint;default:0"`
 	NextResetTime int64 `json:"next_reset_time" gorm:"type:bigint;default:0;index"`
@@ -495,6 +534,10 @@ func downgradeUserGroupForSubscriptionTx(tx *gorm.DB, sub *UserSubscription, now
 }
 
 func CreateUserSubscriptionFromPlanTx(tx *gorm.DB, userId int, plan *SubscriptionPlan, source string) (*UserSubscription, error) {
+	return CreateUserSubscriptionWithSeatsTx(tx, userId, plan, source, 1, "", "")
+}
+
+func CreateUserSubscriptionWithSeatsTx(tx *gorm.DB, userId int, plan *SubscriptionPlan, source string, seatQuantity int, stripeSubId string, stripeItemId string) (*UserSubscription, error) {
 	if tx == nil {
 		return nil, errors.New("tx is nil")
 	}
@@ -503,6 +546,11 @@ func CreateUserSubscriptionFromPlanTx(tx *gorm.DB, userId int, plan *Subscriptio
 	}
 	if userId <= 0 {
 		return nil, errors.New("invalid user id")
+	}
+	plan.NormalizeDefaults()
+	seatQty := max(1, seatQuantity)
+	if plan.PlanType == SubscriptionPlanTypeEnterpriseSeat && seatQty < plan.MinSeats {
+		seatQty = plan.MinSeats
 	}
 	if plan.MaxPurchasePerUser > 0 {
 		var count int64
@@ -515,7 +563,7 @@ func CreateUserSubscriptionFromPlanTx(tx *gorm.DB, userId int, plan *Subscriptio
 			return nil, common.NewMessage("Purchase limit for this plan has been reached")
 		}
 	}
-	nowUnix := GetDBTimestamp()
+	nowUnix := GetDBTimestampTx(tx)
 	now := time.Unix(nowUnix, 0)
 	endUnix, err := calcPlanEndTime(now, plan)
 	if err != nil {
@@ -542,27 +590,37 @@ func CreateUserSubscriptionFromPlanTx(tx *gorm.DB, userId int, plan *Subscriptio
 			}
 		}
 	}
+	if plan.PlanType == SubscriptionPlanTypeEnterpriseSeat {
+		if err := tx.Model(&User{}).
+			Where("id = ? AND account_type = ?", userId, common.AccountTypePersonal).
+			Update("account_type", common.AccountTypeEnterpriseAdmin).Error; err != nil {
+			return nil, err
+		}
+	}
 	allowWalletOverflow := true
 	if plan.AllowWalletOverflow != nil {
 		allowWalletOverflow = *plan.AllowWalletOverflow
 	}
 	sub := &UserSubscription{
-		UserId:              userId,
-		PlanId:              plan.Id,
-		AmountTotal:         plan.TotalAmount,
-		AmountUsed:          0,
-		StartTime:           now.Unix(),
-		EndTime:             endUnix,
-		Status:              "active",
-		Source:              source,
-		LastResetTime:       lastReset,
-		NextResetTime:       nextReset,
-		UpgradeGroup:        upgradeGroup,
-		PrevUserGroup:       prevGroup,
-		DowngradeGroup:      strings.TrimSpace(plan.DowngradeGroup),
-		AllowWalletOverflow: allowWalletOverflow,
-		CreatedAt:           common.GetTimestamp(),
-		UpdatedAt:           common.GetTimestamp(),
+		UserId:               userId,
+		PlanId:               plan.Id,
+		SeatQuantity:         seatQty,
+		AmountTotal:          plan.EffectiveQuotaForSeats(seatQty),
+		AmountUsed:           0,
+		StartTime:            now.Unix(),
+		EndTime:              endUnix,
+		Status:               "active",
+		Source:               source,
+		StripeSubscriptionId: strings.TrimSpace(stripeSubId),
+		StripeItemId:         strings.TrimSpace(stripeItemId),
+		LastResetTime:        lastReset,
+		NextResetTime:        nextReset,
+		UpgradeGroup:         upgradeGroup,
+		PrevUserGroup:        prevGroup,
+		DowngradeGroup:       strings.TrimSpace(plan.DowngradeGroup),
+		AllowWalletOverflow:  allowWalletOverflow,
+		CreatedAt:            common.GetTimestamp(),
+		UpdatedAt:            common.GetTimestamp(),
 	}
 	if err := tx.Create(sub).Error; err != nil {
 		return nil, err
@@ -606,7 +664,7 @@ func CompleteSubscriptionOrder(tradeNo string, providerPayload string, expectedP
 		if order.Status != common.TopUpStatusPending {
 			return ErrSubscriptionOrderStatusInvalid
 		}
-		plan, err := GetSubscriptionPlanById(order.PlanId)
+		plan, err := getSubscriptionPlanByIdTx(tx, order.PlanId)
 		if err != nil {
 			return err
 		}
@@ -616,10 +674,36 @@ func CompleteSubscriptionOrder(tradeNo string, providerPayload string, expectedP
 		// 锁定用户行：并发完成同一用户的不同订单（包括多实例部署下）时，
 		// 使 CreateUserSubscriptionFromPlanTx 的 MaxPurchasePerUser 检查按用户串行。
 		var userRow User
-		if err := lockForUpdate(tx).Select("id").Where("id = ?", order.UserId).First(&userRow).Error; err != nil {
+		if err := lockForUpdate(tx).Select("id", "account_type").Where("id = ?", order.UserId).First(&userRow).Error; err != nil {
 			return err
 		}
-		subscription, err := CreateUserSubscriptionFromPlanTx(tx, order.UserId, plan, "order")
+		var stripeSubId, stripeItemId string
+		if providerPayload != "" {
+			var parsed map[string]any
+			if err := common.UnmarshalJsonStr(providerPayload, &parsed); err == nil {
+				stripeSubId, _ = parsed["stripe_subscription_id"].(string)
+				stripeItemId, _ = parsed["stripe_item_id"].(string)
+				if taxVal, ok := parsed["tax_amount"].(float64); ok && taxVal > 0 {
+					order.TaxAmount = taxVal
+				}
+				if feeVal, ok := parsed["gateway_fee"].(float64); ok && feeVal > 0 {
+					order.GatewayFee = feeVal
+				}
+				if invID, ok := parsed["stripe_invoice_id"].(string); ok && invID != "" {
+					order.StripeInvoiceId = invID
+				}
+				if invPDF, ok := parsed["invoice_pdf_url"].(string); ok && invPDF != "" {
+					order.InvoicePdfUrl = invPDF
+				}
+			}
+		}
+		if stripeSubId == "" {
+			stripeSubId = order.StripeSubscriptionId
+		} else {
+			order.StripeSubscriptionId = stripeSubId
+		}
+		seatQty := max(1, order.SeatQuantity)
+		subscription, err := CreateUserSubscriptionWithSeatsTx(tx, order.UserId, plan, "order", seatQty, stripeSubId, stripeItemId)
 		if err != nil {
 			return err
 		}
@@ -653,6 +737,7 @@ func CompleteSubscriptionOrder(tradeNo string, providerPayload string, expectedP
 		refreshSubscriptionUserGroupCache(logUserId, common.LogText("subscription payment completion"))
 	}
 	if logUserId > 0 {
+		_ = PublishUserAuthCache(logUserId)
 		RecordLog(logUserId, LogTypeTopup, common.NewMessage("Subscription purchased, plan: {{plan}}, payment amount: {{amount}}, payment method: {{method}}", map[string]any{
 			"plan":   logPlanTitle,
 			"amount": fmt.Sprintf("%.2f", logMoney),
@@ -671,14 +756,20 @@ func upsertSubscriptionTopUpTx(tx *gorm.DB, order *SubscriptionOrder) error {
 	if err := tx.Where("trade_no = ?", order.TradeNo).First(&topup).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			topup = TopUp{
-				UserId:        order.UserId,
-				Amount:        0,
-				Money:         order.Money,
-				TradeNo:       order.TradeNo,
-				PaymentMethod: order.PaymentMethod,
-				CreateTime:    order.CreateTime,
-				CompleteTime:  now,
-				Status:        common.TopUpStatusSuccess,
+				UserId:          order.UserId,
+				Amount:          0,
+				Money:           order.Money,
+				TaxAmount:       order.TaxAmount,
+				GatewayFee:      order.GatewayFee,
+				NetAmount:       max(0, order.Money-order.GatewayFee),
+				TradeNo:         order.TradeNo,
+				PaymentMethod:   order.PaymentMethod,
+				PaymentProvider: order.PaymentProvider,
+				StripeInvoiceId: order.StripeInvoiceId,
+				InvoicePdfUrl:   order.InvoicePdfUrl,
+				CreateTime:      order.CreateTime,
+				CompleteTime:    now,
+				Status:          common.TopUpStatusSuccess,
 			}
 			return tx.Create(&topup).Error
 		}

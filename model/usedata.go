@@ -13,6 +13,7 @@ import (
 type QuotaData struct {
 	Id                  int    `json:"id"`
 	UserID              int    `json:"user_id" gorm:"index"`
+	BillingUserID       int    `json:"billing_user_id" gorm:"index;default:0"`
 	Username            string `json:"username" gorm:"index:idx_qdt_model_user_name,priority:2;size:64;default:''"`
 	ModelName           string `json:"model_name" gorm:"index:idx_qdt_model_user_name,priority:1;size:64;default:''"`
 	CreatedAt           int64  `json:"created_at" gorm:"bigint;index:idx_qdt_created_at,priority:2"`
@@ -23,15 +24,22 @@ type QuotaData struct {
 	TokenUsed           int    `json:"token_used" gorm:"default:0"`
 	Count               int    `json:"count" gorm:"default:0"`
 	Quota               int    `json:"quota" gorm:"default:0"`
+	PaidQuota           int64  `json:"paid_quota" gorm:"type:bigint;default:0"`
+	BonusQuota          int64  `json:"bonus_quota" gorm:"type:bigint;default:0"`
+	UpstreamCostQuota   int64  `json:"upstream_cost_quota" gorm:"type:bigint;default:0"`
 	CacheReadTokens     int64  `json:"cache_read_tokens" gorm:"default:0"`
 	CacheCreationTokens int64  `json:"cache_creation_tokens" gorm:"default:0"`
 }
 
 type QuotaDataLogParams struct {
 	UserID              int
+	BillingUserID       int
 	Username            string
 	ModelName           string
 	Quota               int
+	PaidQuota           int64
+	BonusQuota          int64
+	UpstreamCostQuota   int64
 	CreatedAt           int64
 	TokenUsed           int
 	CacheReadTokens     int64
@@ -73,6 +81,9 @@ func logQuotaDataCache(quotaData *QuotaData) {
 	if ok {
 		cachedQuotaData.Count += count
 		cachedQuotaData.Quota += quota
+		cachedQuotaData.PaidQuota += quotaData.PaidQuota
+		cachedQuotaData.BonusQuota += quotaData.BonusQuota
+		cachedQuotaData.UpstreamCostQuota += quotaData.UpstreamCostQuota
 		cachedQuotaData.TokenUsed += tokenUsed
 		cachedQuotaData.CacheReadTokens += quotaData.CacheReadTokens
 		cachedQuotaData.CacheCreationTokens += quotaData.CacheCreationTokens
@@ -84,8 +95,13 @@ func logQuotaDataCache(quotaData *QuotaData) {
 func LogQuotaData(params QuotaDataLogParams) {
 	// 只精确到小时
 	createdAt := params.CreatedAt - (params.CreatedAt % 3600)
+	billingUserID := params.BillingUserID
+	if billingUserID <= 0 {
+		billingUserID = params.UserID
+	}
 	quotaData := &QuotaData{
 		UserID:              params.UserID,
+		BillingUserID:       billingUserID,
 		Username:            params.Username,
 		ModelName:           params.ModelName,
 		CreatedAt:           createdAt,
@@ -95,6 +111,9 @@ func LogQuotaData(params QuotaDataLogParams) {
 		NodeName:            params.NodeName,
 		Count:               1,
 		Quota:               params.Quota,
+		PaidQuota:           params.PaidQuota,
+		BonusQuota:          params.BonusQuota,
+		UpstreamCostQuota:   params.UpstreamCostQuota,
 		TokenUsed:           params.TokenUsed,
 		CacheReadTokens:     max(0, params.CacheReadTokens),
 		CacheCreationTokens: max(0, params.CacheCreationTokens),
@@ -137,8 +156,12 @@ func increaseQuotaData(quotaData *QuotaData) {
 		Where("user_id = ? and username = ? and model_name = ? and created_at = ? and use_group = ? and token_id = ? and channel_id = ? and node_name = ?",
 			quotaData.UserID, quotaData.Username, quotaData.ModelName, quotaData.CreatedAt, quotaData.UseGroup, quotaData.TokenID, quotaData.ChannelID, quotaData.NodeName).
 		Updates(map[string]any{
+			"billing_user_id":       quotaData.BillingUserID,
 			"count":                 gorm.Expr("count + ?", quotaData.Count),
 			"quota":                 gorm.Expr("quota + ?", quotaData.Quota),
+			"paid_quota":            gorm.Expr("paid_quota + ?", quotaData.PaidQuota),
+			"bonus_quota":           gorm.Expr("bonus_quota + ?", quotaData.BonusQuota),
+			"upstream_cost_quota":   gorm.Expr("upstream_cost_quota + ?", quotaData.UpstreamCostQuota),
 			"token_used":            gorm.Expr("token_used + ?", quotaData.TokenUsed),
 			"cache_read_tokens":     gorm.Expr("cache_read_tokens + ?", quotaData.CacheReadTokens),
 			"cache_creation_tokens": gorm.Expr("cache_creation_tokens + ?", quotaData.CacheCreationTokens),

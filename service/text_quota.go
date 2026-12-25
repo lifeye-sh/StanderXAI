@@ -466,6 +466,7 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	if err := SettleBilling(ctx, relayInfo, summary.Quota); err != nil {
 		logger.LogError(ctx, common.LogText("error settling billing: %s", err.Error()))
 	}
+	dualLedger := SettleDualLedgerAndCost(ctx, relayInfo, summary.Quota, tieredResult)
 
 	logModel := summary.ModelName
 	if strings.HasPrefix(logModel, "gpt-4-gizmo") {
@@ -543,18 +544,22 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	attachQuotaSaturation(ctx, relayInfo, other)
 
 	model.RecordConsumeLog(ctx, relayInfo.UserId, model.RecordConsumeLogParams{
-		ChannelId:        relayInfo.ChannelId,
-		PromptTokens:     summary.PromptTokens,
-		CompletionTokens: summary.CompletionTokens,
-		ModelName:        logModel,
-		TokenName:        summary.TokenName,
-		Quota:            summary.Quota,
-		Content:          extraContent,
-		TokenId:          relayInfo.TokenId,
-		UseTimeSeconds:   int(summary.UseTimeSeconds),
-		IsStream:         relayInfo.IsStream,
-		Group:            relayInfo.UsingGroup,
-		Other:            other,
+		ChannelId:         relayInfo.ChannelId,
+		BillingUserId:     dualLedger.BillingUserId,
+		PromptTokens:      summary.PromptTokens,
+		CompletionTokens:  summary.CompletionTokens,
+		ModelName:         logModel,
+		TokenName:         summary.TokenName,
+		Quota:             summary.Quota,
+		PaidQuota:         dualLedger.PaidQuota,
+		BonusQuota:        dualLedger.BonusQuota,
+		UpstreamCostQuota: dualLedger.UpstreamCostQuota,
+		Content:           extraContent,
+		TokenId:           relayInfo.TokenId,
+		UseTimeSeconds:    int(summary.UseTimeSeconds),
+		IsStream:          relayInfo.IsStream,
+		Group:             relayInfo.UsingGroup,
+		Other:             other,
 	})
 	relayInfo.PerformanceOutputTokens = int64(summary.CompletionTokens)
 }

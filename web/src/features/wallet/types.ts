@@ -242,6 +242,17 @@ export interface UserWalletData {
   aff_count: number
   /** User group */
   group: string
+  bonus_quota?: number
+  account_type?: number
+  parent_user_id?: number
+  seat_quota_limit?: number
+  seat_period_used?: number
+  company_name?: string
+  tax_id?: string
+  auto_recharge_enabled?: boolean
+  auto_recharge_threshold?: number
+  auto_recharge_amount_usd?: number
+  stripe_customer?: string
 }
 
 /**

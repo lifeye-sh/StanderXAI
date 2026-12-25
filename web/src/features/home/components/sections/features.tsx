@@ -17,14 +17,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import {
-  Zap,
-  Shield,
-  Globe,
-  Code,
+  Activity,
+  Building2,
+  CreditCard,
   Gauge,
-  DollarSign,
-  Users,
-  HeartHandshake,
+  Globe,
+  Layers,
+  Lock,
+  ShieldCheck,
+  Zap,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -34,203 +35,305 @@ interface FeaturesProps {
   className?: string
 }
 
+const ROUTING_CHANNELS = [
+  { name: 'OpenAI Tier-5', latency: '264ms', sla: '99.96%', ratio: '0.70x' },
+  { name: 'Anthropic Direct', latency: '312ms', sla: '99.93%', ratio: '0.78x' },
+  { name: 'Vertex Gemini', latency: '228ms', sla: '99.97%', ratio: '0.72x' },
+]
+
 export function Features(_props: FeaturesProps) {
   const { t } = useTranslation()
 
-  const features = [
-    {
-      id: 'fast',
-      num: '01',
-      title: t('Lightning Fast'),
-      desc: t(
-        'Optimized network architecture ensures millisecond response times'
-      ),
-      span: 'md:col-span-2',
-      icon: <Zap className='size-4 text-blue-400' />,
-      visual: (
-        <div className='mt-4 grid grid-cols-3 gap-2'>
-          {['OpenAI', 'Claude', 'Gemini', 'DeepSeek', 'Qwen', 'Llama'].map(
-            (name) => (
-              <div
-                key={name}
-                className='border-border/30 bg-muted/20 text-muted-foreground flex items-center justify-center rounded-lg border px-3 py-2 text-xs transition-colors duration-300 hover:border-blue-500/30 hover:bg-blue-500/5'
-              >
-                {name}
-              </div>
-            )
-          )}
-        </div>
-      ),
-    },
-    {
-      id: 'secure',
-      num: '02',
-      title: t('Secure & Reliable'),
-      desc: t(
-        'Enterprise-grade security with comprehensive permission management'
-      ),
-      span: 'md:col-span-1',
-      icon: <Shield className='size-4 text-emerald-400' />,
-      visual: (
-        <div className='mt-4 flex items-center justify-center'>
-          <div className='relative'>
-            <div className='flex size-16 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/5'>
-              <Shield
-                className='size-7 text-emerald-500/70'
-                strokeWidth={1.5}
-              />
-            </div>
-            <div className='absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-emerald-500'>
-              <svg
-                className='size-2.5 text-white'
-                fill='none'
-                viewBox='0 0 24 24'
-                stroke='currentColor'
-                strokeWidth={3}
-              >
-                <path
-                  strokeLinecap='round'
-                  strokeLinejoin='round'
-                  d='m4.5 12.75 6 6 9-13.5'
-                />
-              </svg>
-            </div>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: 'global',
-      num: '03',
-      title: t('Global Coverage'),
-      desc: t('Multi-region deployment for stable global access'),
-      span: 'md:col-span-1',
-      icon: <Globe className='size-4 text-violet-400' />,
-      visual: (
-        <div className='mt-4 space-y-2'>
-          {[t('Load Balancing'), t('Rate Limiting'), t('Cost Tracking')].map(
-            (step, i) => (
-              <div key={step} className='flex items-center gap-2'>
-                <div
-                  className={`flex size-6 items-center justify-center rounded-full text-[10px] font-bold ${
-                    i === 1
-                      ? 'border border-blue-500/30 bg-blue-500/20 text-blue-500'
-                      : 'border-border/40 bg-muted text-muted-foreground border'
-                  }`}
-                >
-                  {i + 1}
-                </div>
-                <div className='bg-border/40 h-px flex-1' />
-                <span className='text-muted-foreground text-xs'>{step}</span>
-              </div>
-            )
-          )}
-        </div>
-      ),
-    },
-    {
-      id: 'developer',
-      num: '04',
-      title: t('Developer Friendly'),
-      desc: t('Compatible API routes for common AI application workflows'),
-      span: 'md:col-span-2',
-      icon: <Code className='size-4 text-amber-400' />,
-      visual: (
-        <div className='mt-4 flex items-center gap-3'>
-          <div className='flex -space-x-2'>
-            {['API', 'SDK', 'CLI', 'Docs'].map((n) => (
-              <div
-                key={n}
-                className='border-background from-muted to-muted/60 text-muted-foreground flex size-8 items-center justify-center rounded-full border-2 bg-gradient-to-br text-[9px] font-bold'
-              >
-                {n}
-              </div>
-            ))}
-          </div>
-          <div className='text-muted-foreground flex items-center gap-1.5 text-xs'>
-            <Code className='size-3.5 text-blue-500' />
-            {t('Multi-protocol Compatible')}
-          </div>
-        </div>
-      ),
-    },
-  ]
-
   const additionalFeatures = [
     {
-      icon: <Gauge className='size-5' strokeWidth={1.5} />,
-      title: t('High Performance'),
-      desc: t('Support for high concurrency with automatic load balancing'),
+      icon: <Gauge className='text-primary size-4' />,
+      title: t('Performance Monitoring'),
+      desc: t('Real-time TTFT, throughput, and per-channel SLA telemetry'),
     },
     {
-      icon: <DollarSign className='size-5' strokeWidth={1.5} />,
-      title: t('Transparent Billing'),
-      desc: t('Pay-as-you-go with real-time usage monitoring'),
+      icon: <CreditCard className='text-warning size-4' />,
+      title: t('Cost Control'),
+      desc: t('Dual-ledger billing, Stripe tax invoices & auto-recharge'),
     },
     {
-      icon: <Users className='size-5' strokeWidth={1.5} />,
+      icon: <Building2 className='text-info size-4' />,
       title: t('Team Collaboration'),
-      desc: t('Multi-user management with flexible permission allocation'),
+      desc: t('Pooled enterprise quota with per-seat caps & instant scaling'),
     },
     {
-      icon: <HeartHandshake className='size-5' strokeWidth={1.5} />,
-      title: t('Open Source'),
-      desc: t('Community driven, self-hosted, and extensible'),
+      icon: <ShieldCheck className='text-success size-4' />,
+      title: t('Security & Access'),
+      desc: t('AES-256-GCM encrypted upstream keys & RPM/TPM guardrails'),
     },
   ]
 
   return (
-    <section className='relative z-10 px-6 py-24 md:py-32'>
-      <div className='mx-auto max-w-6xl'>
-        <AnimateInView className='mb-16 max-w-lg'>
-          <p className='text-muted-foreground mb-3 text-xs font-medium tracking-widest uppercase'>
-            {t('Core Features')}
+    <section className='relative z-10 px-4 py-20 sm:px-6 md:py-28'>
+      <div className='mx-auto max-w-7xl'>
+        {/* Section Heading */}
+        <AnimateInView className='mb-12 flex flex-col gap-3 md:mb-16 md:flex-row md:items-end md:justify-between'>
+          <div className='max-w-2xl'>
+            <div className='text-primary mb-2 inline-flex items-center gap-2 font-mono text-xs font-semibold tracking-widest uppercase'>
+              <span className='bg-warning inline-block h-[2px] w-5' />
+              <span>{t('Core Features')}</span>
+            </div>
+            <h2 className='text-2xl font-bold tracking-tight sm:text-3xl md:text-4xl'>
+              {t('Everything you need for AI API management')}
+            </h2>
+          </div>
+          <p className='text-muted-foreground max-w-md text-sm leading-relaxed'>
+            {t(
+              'Built for global developers and enterprise teams demanding predictable latency, transparent billing, and zero vendor lock-in.'
+            )}
           </p>
-          <h2 className='text-2xl leading-tight font-bold tracking-tight md:text-3xl'>
-            {t('Built for developers,')}
-            <br />
-            {t('designed for scale')}
-          </h2>
         </AnimateInView>
 
-        {/* Bento grid */}
-        <div className='border-border/40 bg-border/40 grid gap-px overflow-hidden rounded-xl border md:grid-cols-3'>
-          {features.map((f, i) => (
-            <AnimateInView
-              key={f.id}
-              delay={i * 100}
-              animation='scale-in'
-              className={`bg-background group hover:bg-muted/20 p-7 transition-colors duration-300 md:p-8 ${f.span}`}
-            >
-              <div className='mb-3 flex items-center gap-3'>
-                <span className='border-border/40 bg-muted text-muted-foreground flex size-7 items-center justify-center rounded-md border text-[10px] font-semibold tabular-nums'>
-                  {f.num}
-                </span>
-                <h3 className='text-sm font-semibold'>{f.title}</h3>
+        {/* Scheme C Asymmetric Bento Grid */}
+        <div className='grid grid-cols-1 gap-4 lg:grid-cols-12'>
+          {/* Bento 01: Multi-Model Smart Routing (7 cols) */}
+          <AnimateInView
+            delay={40}
+            animation='fade-up'
+            className='border-border bg-card relative overflow-hidden rounded-[8px] border p-6 shadow-xs lg:col-span-7'
+          >
+            <div
+              aria-hidden
+              className='absolute inset-x-0 top-0 h-[2px]'
+              style={{
+                background:
+                  'linear-gradient(90deg, #15338E 0%, #3B82F6 60%, #F59E0B 100%)',
+              }}
+            />
+            <div className='flex items-start justify-between gap-3'>
+              <div className='space-y-1.5'>
+                <div className='text-primary inline-flex items-center gap-2 font-mono text-xs font-semibold'>
+                  <Zap className='size-3.5' />
+                  <span>01 · INTELLIGENT ROUTING</span>
+                </div>
+                <h3 className='text-lg font-semibold tracking-tight'>
+                  {t('Lightning Fast')}
+                </h3>
+                <p className='text-muted-foreground text-sm'>
+                  {t(
+                    'Optimized network architecture ensures millisecond response times'
+                  )}
+                </p>
               </div>
-              <p className='text-muted-foreground text-sm leading-relaxed'>
-                {f.desc}
+              <span className='bg-primary/10 text-primary shrink-0 rounded px-2 py-0.5 font-mono text-[11px] font-semibold'>
+                Auto Failover
+              </span>
+            </div>
+
+            <div className='mt-5 space-y-2'>
+              {ROUTING_CHANNELS.map((ch) => (
+                <div
+                  key={ch.name}
+                  className='border-border/70 bg-background/70 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border px-3.5 py-2.5 text-xs'
+                >
+                  <div className='flex items-center gap-2.5'>
+                    <span className='bg-success size-2 rounded-full' />
+                    <span className='font-semibold'>{ch.name}</span>
+                  </div>
+                  <div className='flex items-center gap-3 font-mono tabular-nums'>
+                    <span className='text-muted-foreground'>{ch.latency}</span>
+                    <span className='text-success font-semibold'>{ch.sla}</span>
+                    <span className='bg-warning/15 text-warning-foreground dark:text-warning rounded px-1.5 py-0.5 text-[11px] font-semibold'>
+                      {ch.ratio}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </AnimateInView>
+
+          {/* Bento 02: Enterprise Team Seats Mode B (5 cols) */}
+          <AnimateInView
+            delay={110}
+            animation='fade-up'
+            className='stander-cobalt-grid relative overflow-hidden rounded-[8px] border border-blue-400/25 p-6 text-white shadow-sm lg:col-span-5'
+            style={{
+              background:
+                'linear-gradient(150deg, #081330 0%, #10245e 60%, #173791 100%)',
+            }}
+          >
+            <div className='flex items-start justify-between gap-3'>
+              <div className='space-y-1.5'>
+                <div className='inline-flex items-center gap-2 font-mono text-xs font-semibold text-amber-300'>
+                  <Building2 className='size-3.5' />
+                  <span>02 · ENTERPRISE MODE B</span>
+                </div>
+                <h3 className='text-lg font-semibold tracking-tight text-white'>
+                  {t('Team Seats')}
+                </h3>
+                <p className='text-sm text-blue-100/80'>
+                  {t(
+                    'Admin + Seat workspace with pooled team quota, per-seat caps & Stripe seat scaling.'
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className='mt-5 space-y-3 rounded-[7px] border border-white/15 bg-white/[0.06] p-4'>
+              <div className='flex items-center justify-between text-xs'>
+                <span className='text-blue-100/80'>Pooled Team Quota</span>
+                <span className='font-mono font-semibold text-white tabular-nums'>
+                  12 / 15 Seats
+                </span>
+              </div>
+              <div className='h-2 overflow-hidden rounded-full bg-white/10'>
+                <div
+                  className='h-full rounded-full'
+                  style={{
+                    width: '72%',
+                    background:
+                      'linear-gradient(90deg, #38BDF8 0%, #F59E0B 100%)',
+                  }}
+                />
+              </div>
+              <div className='flex items-center justify-between font-mono text-[11px] text-blue-200/80'>
+                <span>Per-seat cycle cap</span>
+                <span className='text-amber-300'>Stripe Proration</span>
+              </div>
+            </div>
+          </AnimateInView>
+
+          {/* Bento 03: Security & Key Vault (5 cols) */}
+          <AnimateInView
+            delay={180}
+            animation='fade-up'
+            className='border-border bg-card relative overflow-hidden rounded-[8px] border p-6 shadow-xs lg:col-span-5'
+          >
+            <div className='space-y-1.5'>
+              <div className='text-success inline-flex items-center gap-2 font-mono text-xs font-semibold'>
+                <Lock className='size-3.5' />
+                <span>03 · BANK-GRADE VAULT</span>
+              </div>
+              <h3 className='text-lg font-semibold tracking-tight'>
+                {t('Secure & Reliable')}
+              </h3>
+              <p className='text-muted-foreground text-sm'>
+                {t(
+                  'Enterprise-grade security with comprehensive permission management'
+                )}
               </p>
-              {f.visual}
-            </AnimateInView>
-          ))}
+            </div>
+
+            <div className='mt-5 grid grid-cols-2 gap-2.5 font-mono text-xs'>
+              <div className='border-border/70 bg-background/80 rounded-[6px] border p-3'>
+                <div className='text-muted-foreground text-[10px] uppercase'>
+                  Upstream Keys
+                </div>
+                <div className='text-primary mt-1 font-semibold'>
+                  AES-256-GCM
+                </div>
+              </div>
+              <div className='border-border/70 bg-background/80 rounded-[6px] border p-3'>
+                <div className='text-muted-foreground text-[10px] uppercase'>
+                  Rate Controls
+                </div>
+                <div className='text-foreground mt-1 font-semibold'>
+                  RPM / TPM
+                </div>
+              </div>
+              <div className='border-border/70 bg-background/80 rounded-[6px] border p-3'>
+                <div className='text-muted-foreground text-[10px] uppercase'>
+                  Auth &amp; SSO
+                </div>
+                <div className='text-foreground mt-1 font-semibold'>
+                  Google OAuth
+                </div>
+              </div>
+              <div className='border-border/70 bg-background/80 rounded-[6px] border p-3'>
+                <div className='text-muted-foreground text-[10px] uppercase'>
+                  Dispute Guard
+                </div>
+                <div className='text-success mt-1 font-semibold'>
+                  Auto Freeze
+                </div>
+              </div>
+            </div>
+          </AnimateInView>
+
+          {/* Bento 04: Dual-Ledger Billing & Telemetry (7 cols) */}
+          <AnimateInView
+            delay={250}
+            animation='fade-up'
+            className='border-border bg-card relative overflow-hidden rounded-[8px] border p-6 shadow-xs lg:col-span-7'
+          >
+            <div className='flex items-start justify-between gap-3'>
+              <div className='space-y-1.5'>
+                <div className='text-info inline-flex items-center gap-2 font-mono text-xs font-semibold'>
+                  <Activity className='size-3.5' />
+                  <span>04 · DUAL-LEDGER &amp; OBSERVABILITY</span>
+                </div>
+                <h3 className='text-lg font-semibold tracking-tight'>
+                  {t('Global Coverage')}
+                </h3>
+                <p className='text-muted-foreground text-sm'>
+                  {t('Multi-region deployment for stable global access')}
+                </p>
+              </div>
+              <span className='bg-muted text-muted-foreground shrink-0 rounded px-2 py-0.5 font-mono text-[11px]'>
+                ClickHouse Ready
+              </span>
+            </div>
+
+            <div className='mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3'>
+              <div className='border-border/70 bg-background/80 rounded-[6px] border p-3.5'>
+                <div className='text-muted-foreground flex items-center gap-1.5 text-[11px]'>
+                  <Layers className='text-primary size-3.5' />
+                  <span>Dual Ledger</span>
+                </div>
+                <div className='mt-1.5 font-mono text-sm font-bold'>
+                  Bonus → Paid
+                </div>
+                <div className='text-muted-foreground mt-1 text-[11px]'>
+                  Accrual revenue &amp; margin tracking
+                </div>
+              </div>
+              <div className='border-border/70 bg-background/80 rounded-[6px] border p-3.5'>
+                <div className='text-muted-foreground flex items-center gap-1.5 text-[11px]'>
+                  <CreditCard className='text-warning size-3.5' />
+                  <span>Stripe Tax</span>
+                </div>
+                <div className='mt-1.5 font-mono text-sm font-bold'>
+                  PDF / VAT / EIN
+                </div>
+                <div className='text-muted-foreground mt-1 text-[11px]'>
+                  Customer portal &amp; auto-recharge
+                </div>
+              </div>
+              <div className='border-border/70 bg-background/80 rounded-[6px] border p-3.5'>
+                <div className='text-muted-foreground flex items-center gap-1.5 text-[11px]'>
+                  <Globe className='text-success size-3.5' />
+                  <span>Prometheus</span>
+                </div>
+                <div className='mt-1.5 font-mono text-sm font-bold'>
+                  /api/metrics
+                </div>
+                <div className='text-muted-foreground mt-1 text-[11px]'>
+                  Per-channel SLA &amp; CSV export
+                </div>
+              </div>
+            </div>
+          </AnimateInView>
         </div>
 
-        {/* Additional features row */}
-        <div className='mt-12 grid grid-cols-2 gap-8 md:grid-cols-4 md:gap-12'>
-          {additionalFeatures.map((f, i) => (
+        {/* Bottom 4-Column Capability Strip */}
+        <div className='mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+          {additionalFeatures.map((item, idx) => (
             <AnimateInView
-              key={f.title}
-              delay={i * 100}
+              key={item.title}
+              delay={idx * 60}
               animation='fade-up'
-              className='flex flex-col items-center text-center'
+              className='border-border/80 bg-card/70 hover:border-primary/40 flex flex-col gap-2 rounded-[7px] border p-4 transition-colors'
             >
-              <div className='text-muted-foreground border-border/50 bg-muted/30 group-hover:text-foreground mb-3 flex size-12 items-center justify-center rounded-xl border transition-colors'>
-                {f.icon}
+              <div className='bg-muted/80 flex size-8 items-center justify-center rounded-[6px]'>
+                {item.icon}
               </div>
-              <h3 className='mb-1.5 text-sm font-semibold'>{f.title}</h3>
-              <p className='text-muted-foreground max-w-[200px] text-xs leading-relaxed'>
-                {f.desc}
+              <h4 className='text-sm font-semibold'>{item.title}</h4>
+              <p className='text-muted-foreground text-xs leading-relaxed'>
+                {item.desc}
               </p>
             </AnimateInView>
           ))}

@@ -69,6 +69,10 @@ func (*StripeAdaptor) RequestAmount(c *gin.Context, req *StripePayRequest) {
 }
 
 func (*StripeAdaptor) RequestPay(c *gin.Context, req *StripePayRequest) {
+	if c.GetInt("account_type") == common.AccountTypeEnterpriseSeat {
+		paymentError(c, common.NewMessage("Enterprise seat members cannot top up directly"))
+		return
+	}
 	if req.PaymentMethod != model.PaymentMethodStripe {
 		paymentError(c, common.NewMessage("Unsupported payment channel"))
 		return
@@ -203,6 +207,16 @@ func StripeWebhook(c *gin.Context) {
 		sessionAsyncPaymentSucceeded(ctx, event, tradeNo, callerIp)
 	case stripe.EventTypeCheckoutSessionAsyncPaymentFailed:
 		sessionAsyncPaymentFailed(ctx, tradeNo, callerIp)
+	case stripe.EventTypeInvoicePaid:
+		handleStripeInvoicePaid(ctx, event, callerIp)
+	case stripe.EventTypeInvoicePaymentFailed:
+		handleStripeInvoicePaymentFailed(ctx, event, callerIp)
+	case stripe.EventTypeCustomerSubscriptionUpdated, stripe.EventTypeCustomerSubscriptionDeleted:
+		handleStripeSubscriptionUpdated(ctx, event, callerIp)
+	case stripe.EventTypeChargeRefunded:
+		handleStripeChargeRefunded(ctx, event, callerIp)
+	case stripe.EventTypeChargeDisputeCreated:
+		handleStripeDisputeCreated(ctx, event, callerIp)
 	default:
 		logger.LogInfo(ctx, common.LogText("Stripe webhook ignored event event_type=%s client_ip=%s", string(event.Type), callerIp))
 	}
@@ -282,11 +296,15 @@ func fulfillOrder(ctx context.Context, event stripe.Event, referenceId string, c
 
 	LockOrder(referenceId)
 	defer UnlockOrder(referenceId)
+	taxCents, _ := strconv.ParseFloat(event.GetObjectValue("total_details", "amount_tax"), 64)
 	payload := map[string]any{
-		"customer":     customerId,
-		"amount_total": event.GetObjectValue("amount_total"),
-		"currency":     strings.ToUpper(event.GetObjectValue("currency")),
-		"event_type":   string(event.Type),
+		"customer":               customerId,
+		"amount_total":           event.GetObjectValue("amount_total"),
+		"currency":               strings.ToUpper(event.GetObjectValue("currency")),
+		"event_type":             string(event.Type),
+		"stripe_subscription_id": event.GetObjectValue("subscription"),
+		"stripe_invoice_id":      event.GetObjectValue("invoice"),
+		"tax_amount":             taxCents / 100.0,
 	}
 	if err := model.CompleteSubscriptionOrder(referenceId, common.GetJsonString(payload), model.PaymentProviderStripe, ""); err == nil {
 		logger.LogInfo(ctx, common.LogText("Stripe subscription order processed trade_no=%s event_type=%s client_ip=%s", referenceId, string(event.Type), callerIp))
@@ -376,6 +394,12 @@ func createStripeTopUpSession(customerId, email string, amount int64, successURL
 		},
 		Mode:                stripe.String(string(stripe.CheckoutSessionModePayment)),
 		AllowPromotionCodes: stripe.Bool(setting.StripePromotionCodesEnabled),
+		TaxIDCollection: &stripe.CheckoutSessionTaxIDCollectionParams{
+			Enabled: stripe.Bool(true),
+		},
+		InvoiceCreation: &stripe.CheckoutSessionInvoiceCreationParams{
+			Enabled: stripe.Bool(true),
+		},
 	}
 
 	return createStripeCheckoutSession(params, customerId, email)
@@ -449,4 +473,87 @@ func getStripeMinTopup() int64 {
 		minTopup = minTopup * int(common.QuotaPerUnit)
 	}
 	return int64(minTopup)
+}
+
+func handleStripeInvoicePaid(ctx context.Context, event stripe.Event, callerIp string) {
+	billingReason := event.GetObjectValue("billing_reason")
+	stripeSubId := event.GetObjectValue("subscription")
+	invoiceId := event.GetObjectValue("id")
+	invoicePdf := event.GetObjectValue("invoice_pdf")
+	amountPaidCents, _ := strconv.ParseFloat(event.GetObjectValue("amount_paid"), 64)
+	taxCents, _ := strconv.ParseFloat(event.GetObjectValue("tax"), 64)
+
+	// Subscription renewal cycle (initial subscription_create is already fulfilled via checkout.session.completed)
+	if stripeSubId != "" && billingReason == "subscription_cycle" {
+		periodEnd, _ := strconv.ParseInt(event.GetObjectValue("lines", "data", "0", "period", "end"), 10, 64)
+		seatQty, _ := strconv.Atoi(event.GetObjectValue("lines", "data", "0", "quantity"))
+		moneyUSD := amountPaidCents / 100.0
+		taxUSD := taxCents / 100.0
+		if err := model.RenewStripeSubscriptionByInvoice(stripeSubId, invoiceId, invoicePdf, periodEnd, seatQty, moneyUSD, taxUSD, 0); err != nil {
+			logger.LogError(ctx, common.LogText("Stripe subscription renewal failed sub_id=%s invoice=%s ip=%s err=%q", stripeSubId, invoiceId, callerIp, err.Error()))
+			return
+		}
+		logger.LogInfo(ctx, common.LogText("Stripe subscription renewed sub_id=%s invoice=%s seats=%d amount=%.2f", stripeSubId, invoiceId, seatQty, moneyUSD))
+		return
+	}
+
+	// Attach invoice PDF URL to existing top-up / subscription order if matched
+	if invoiceId != "" && invoicePdf != "" {
+		_ = model.AttachStripeInvoiceMetadata(event.GetObjectValue("customer"), invoiceId, invoicePdf, taxCents/100.0)
+	}
+}
+
+func handleStripeInvoicePaymentFailed(ctx context.Context, event stripe.Event, callerIp string) {
+	stripeSubId := event.GetObjectValue("subscription")
+	if stripeSubId == "" {
+		return
+	}
+	if err := model.SyncStripeSubscriptionLifecycle(stripeSubId, "", 0, "past_due", false, 0); err != nil {
+		logger.LogError(ctx, common.LogText("Stripe invoice.payment_failed sync error sub_id=%s ip=%s err=%q", stripeSubId, callerIp, err.Error()))
+	}
+}
+
+func handleStripeSubscriptionUpdated(ctx context.Context, event stripe.Event, callerIp string) {
+	stripeSubId := event.GetObjectValue("id")
+	status := event.GetObjectValue("status")
+	if event.Type == stripe.EventTypeCustomerSubscriptionDeleted {
+		status = "canceled"
+	}
+	cancelAtPeriodEnd := event.GetObjectValue("cancel_at_period_end") == "true"
+	periodEnd, _ := strconv.ParseInt(event.GetObjectValue("current_period_end"), 10, 64)
+	itemId := event.GetObjectValue("items", "data", "0", "id")
+	seatQty, _ := strconv.Atoi(event.GetObjectValue("items", "data", "0", "quantity"))
+	if err := model.SyncStripeSubscriptionLifecycle(stripeSubId, itemId, seatQty, status, cancelAtPeriodEnd, periodEnd); err != nil {
+		logger.LogError(ctx, common.LogText("Stripe subscription lifecycle sync failed sub_id=%s status=%s ip=%s err=%q", stripeSubId, status, callerIp, err.Error()))
+	}
+}
+
+func handleStripeChargeRefunded(ctx context.Context, event stripe.Event, callerIp string) {
+	customerId := event.GetObjectValue("customer")
+	chargeId := event.GetObjectValue("id")
+	refundedCents, _ := strconv.ParseFloat(event.GetObjectValue("amount_refunded"), 64)
+	if refundedCents <= 0 {
+		return
+	}
+	if err := model.ApplyStripeRefundByCustomer(customerId, chargeId, refundedCents/100.0); err != nil {
+		logger.LogError(ctx, common.LogText("Stripe refund clawback failed customer=%s charge=%s ip=%s err=%q", customerId, chargeId, callerIp, err.Error()))
+		return
+	}
+	logger.LogInfo(ctx, common.LogText("Stripe refund processed customer=%s charge=%s refunded=%.2f", customerId, chargeId, refundedCents/100.0))
+}
+
+func handleStripeDisputeCreated(ctx context.Context, event stripe.Event, callerIp string) {
+	customerId := event.GetObjectValue("customer")
+	disputeId := event.GetObjectValue("id")
+	chargeId := event.GetObjectValue("charge")
+	reason := event.GetObjectValue("reason")
+	if customerId == "" && chargeId == "" {
+		return
+	}
+	frozenUserId, err := model.FreezeAccountOnStripeDispute(customerId, disputeId, reason)
+	if err != nil {
+		logger.LogError(ctx, common.LogText("Stripe dispute freeze failed customer=%s dispute=%s ip=%s err=%q", customerId, disputeId, callerIp, err.Error()))
+		return
+	}
+	logger.LogWarn(ctx, common.LogText("Stripe dispute froze user=%d customer=%s dispute=%s reason=%s", frozenUserId, customerId, disputeId, reason))
 }

@@ -69,7 +69,7 @@ function Counter(props: CounterProps) {
           observer.unobserve(el)
         }
       },
-      { threshold: 0.5 }
+      { threshold: 0.4 }
     )
 
     observer.observe(el)
@@ -91,6 +91,7 @@ interface StatItem {
   end: number
   suffix: string
   label: string
+  tag: string
   decimals?: number
 }
 
@@ -98,31 +99,67 @@ export function Stats(_props: StatsProps) {
   const { t } = useTranslation()
 
   const stats: StatItem[] = [
-    { end: 50, suffix: '+', label: t('upstream services integrated') },
-    { end: 100, suffix: '+', label: t('model billing support') },
-    { end: 50, suffix: '+', label: t('compatible API routes') },
-    { end: 10, suffix: '+', label: t('scheduling controls') },
+    {
+      end: 50,
+      suffix: '+',
+      label: t('upstream services integrated'),
+      tag: 'PROVIDERS',
+    },
+    {
+      end: 100,
+      suffix: '+',
+      label: t('model billing support'),
+      tag: 'MODELS',
+    },
+    {
+      end: 99.95,
+      suffix: '%',
+      decimals: 2,
+      label: t('High Availability'),
+      tag: 'EDGE SLA',
+    },
+    {
+      end: 50,
+      suffix: '+',
+      label: t('compatible API routes'),
+      tag: 'ENDPOINTS',
+    },
   ]
 
   return (
-    <div className='border-border/40 bg-muted/10 relative z-10 border-y'>
-      <div className='mx-auto max-w-6xl px-6 py-10 md:py-12'>
-        <div className='grid grid-cols-2 gap-8 md:grid-cols-4 md:gap-12'>
+    <section
+      className='stander-cobalt-grid relative z-10 overflow-hidden border-y border-blue-400/20 text-white'
+      style={{
+        background:
+          'linear-gradient(110deg, #07122e 0%, #0f235d 52%, #16348c 100%)',
+      }}
+    >
+      <div
+        aria-hidden
+        className='pointer-events-none absolute inset-x-0 top-0 h-px'
+        style={{
+          background:
+            'linear-gradient(90deg, transparent, rgba(59,130,246,0.7), rgba(245,158,11,0.85), transparent)',
+        }}
+      />
+      <div className='mx-auto max-w-7xl px-6 py-10 md:py-12'>
+        <div className='grid grid-cols-2 gap-6 md:grid-cols-4 md:gap-8'>
           {stats.map((s) => (
             <div
-              key={s.label}
-              className='flex flex-col items-center text-center'
+              key={s.tag}
+              className='flex flex-col items-start rounded-[7px] border border-white/10 bg-white/[0.04] px-4 py-3.5 backdrop-blur-xs md:items-center md:text-center'
             >
-              <span className='text-2xl font-bold tracking-tight md:text-3xl'>
+              <span className='font-mono text-[10px] font-semibold tracking-widest text-amber-300/90 uppercase'>
+                {s.tag}
+              </span>
+              <span className='mt-1 font-mono text-2xl font-bold tracking-tight text-white md:text-3xl'>
                 <Counter end={s.end} suffix={s.suffix} decimals={s.decimals} />
               </span>
-              <span className='text-muted-foreground mt-1.5 text-xs'>
-                {s.label}
-              </span>
+              <span className='mt-1 text-xs text-blue-100/75'>{s.label}</span>
             </div>
           ))}
         </div>
       </div>
-    </div>
+    </section>
   )
 }

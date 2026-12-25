@@ -45,11 +45,22 @@ export interface AuthUser {
   aff_history_quota?: number
   inviter_id?: number
   github_id?: string
+  google_id?: string
   discord_id?: string
   oidc_id?: string
   wechat_id?: string
   telegram_id?: string
   linux_do_id?: string
+  account_type?: number
+  parent_user_id?: number
+  seat_quota_limit?: number
+  seat_period_used?: number
+  bonus_quota?: number
+  company_name?: string
+  tax_id?: string
+  auto_recharge_enabled?: boolean
+  auto_recharge_threshold?: number
+  auto_recharge_amount_usd?: number
   language?: string
   setting?: Record<string, unknown> | string
   stripe_customer?: string

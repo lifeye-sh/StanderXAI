@@ -102,13 +102,14 @@ export function PublicHeader(props: PublicHeaderProps) {
   let logoContent: ReactNode = (
     <HeaderLogo
       src={systemLogo}
+      alt={displaySiteName}
       loading={loading}
       logoLoaded={logoLoaded}
-      className='size-full rounded-lg object-contain'
+      className='size-full object-contain'
     />
   )
   if (customLogo) logoContent = customLogo
-  if (loading) logoContent = <Skeleton className='size-full rounded-lg' />
+  if (loading) logoContent = <Skeleton className='size-full rounded-md' />
 
   let authContent = (
     <Button
@@ -220,7 +221,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                 to={homeUrl}
                 className='group flex min-w-0 items-center gap-2.5'
               >
-                <div className='flex size-7 shrink-0 items-center justify-center transition-all duration-300 group-hover:scale-105'>
+                <div className='flex size-7 shrink-0 items-center justify-center rounded-md transition-all duration-300 group-hover:scale-105 dark:bg-white/95 dark:p-1 dark:shadow-xs'>
                   {logoContent}
                 </div>
                 <span

@@ -17,6 +17,7 @@ type Redemption struct {
 	Status       int            `json:"status" gorm:"default:1"`
 	Name         string         `json:"name" gorm:"index"`
 	Quota        int            `json:"quota" gorm:"default:100"`
+	IsGift       bool           `json:"is_gift" gorm:"column:is_gift"`
 	CreatedTime  int64          `json:"created_time" gorm:"bigint"`
 	RedeemedTime int64          `json:"redeemed_time" gorm:"bigint"`
 	Count        int            `json:"count" gorm:"-:all"` // only for api request
@@ -174,7 +175,13 @@ func Redeem(key string, userId int) (quota int, err error) {
 		if result.RowsAffected == 0 {
 			return errors.New("redemption code already used")
 		}
-		return creditTopUpQuota(tx, userId, redemption.Quota, nil)
+		var extraUpdates map[string]any
+		if redemption.IsGift {
+			extraUpdates = map[string]any{
+				"bonus_quota": gorm.Expr("bonus_quota + ?", redemption.Quota),
+			}
+		}
+		return creditTopUpQuota(tx, userId, redemption.Quota, extraUpdates)
 	})
 	if err != nil {
 		common.SysError(common.LogText("redemption failed: %s", err.Error()))
@@ -211,7 +218,7 @@ func (redemption *Redemption) Update() error {
 		return err
 	}
 	var err error
-	err = DB.Model(redemption).Select("name", "status", "quota", "redeemed_time", "expired_time").Updates(redemption).Error
+	err = DB.Model(redemption).Select("name", "status", "quota", "is_gift", "redeemed_time", "expired_time").Updates(redemption).Error
 	return err
 }
 

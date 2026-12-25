@@ -26,6 +26,7 @@ func SetApiRouter(router *gin.Engine) {
 		apiRouter.GET("/setup", controller.GetSetup)
 		apiRouter.POST("/setup", anonymousRequestBodyLimit, controller.PostSetup)
 		apiRouter.GET("/status", controller.GetStatus)
+		apiRouter.GET("/metrics", middleware.DisableCache(), controller.GetPrometheusMetrics)
 		apiRouter.GET("/uptime/status", controller.GetUptimeKumaStatus)
 		apiRouter.GET("/models", middleware.UserAuth(), controller.DashboardListModels)
 		apiRouter.GET("/status/test", middleware.AdminAuth(), controller.TestStatus)
@@ -126,6 +127,8 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.POST("/amount", controller.RequestAmount)
 				selfRoute.POST("/stripe/pay", middleware.CriticalRateLimit(), controller.RequestStripePay)
 				selfRoute.POST("/stripe/amount", controller.RequestStripeAmount)
+				selfRoute.POST("/stripe/portal", middleware.CriticalRateLimit(), controller.CreateStripeBillingPortalSession)
+				selfRoute.PUT("/billing_profile", middleware.CriticalRateLimit(), controller.UpdateUserBillingProfile)
 				selfRoute.POST("/creem/pay", middleware.CriticalRateLimit(), controller.RequestCreemPay)
 				selfRoute.POST("/waffo/amount", controller.RequestWaffoAmount)
 				selfRoute.POST("/waffo/pay", middleware.CriticalRateLimit(), controller.RequestWaffoPay)
@@ -171,6 +174,28 @@ func SetApiRouter(router *gin.Engine) {
 				adminRoute.GET("/2fa/stats", controller.Admin2FAStats)
 				adminRoute.DELETE("/:id/2fa", controller.AdminDisable2FA)
 			}
+		}
+
+		// Enterprise Admin + Per-Seat Subscription Management (Mode B)
+		enterpriseRoute := apiRouter.Group("/enterprise")
+		enterpriseRoute.Use(middleware.DisableCache(), middleware.UserAuth())
+		{
+			enterpriseRoute.GET("/seats", controller.ListEnterpriseSeats)
+			enterpriseRoute.POST("/seats", middleware.CriticalRateLimit(), controller.CreateEnterpriseSeat)
+			enterpriseRoute.PUT("/seats/:id", middleware.CriticalRateLimit(), controller.UpdateEnterpriseSeat)
+			enterpriseRoute.DELETE("/seats/:id", middleware.CriticalRateLimit(), controller.DeleteEnterpriseSeat)
+			enterpriseRoute.POST("/subscription/seats", middleware.CriticalRateLimit(), controller.UpdateStripeSubscriptionSeats)
+			enterpriseRoute.GET("/logs", controller.GetEnterpriseLogs)
+			enterpriseRoute.GET("/usage", controller.GetEnterpriseUsageSummary)
+		}
+
+		// Platform Financial Revenue, Gross Margin & Upstream SLA Analytics
+		adminRevenueRoute := apiRouter.Group("/admin/revenue")
+		adminRevenueRoute.Use(middleware.DisableCache(), middleware.AdminAuth())
+		{
+			adminRevenueRoute.GET("/dashboard", controller.GetAdminRevenueDashboard)
+			adminRevenueRoute.GET("/export", controller.ExportAdminRevenueCSV)
+			adminRevenueRoute.GET("/channel-sla", controller.GetAdminChannelSLASummary)
 		}
 
 		// Subscription billing (plans, purchase, admin management)

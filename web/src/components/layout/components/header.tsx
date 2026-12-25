@@ -24,8 +24,9 @@ type HeaderProps = React.HTMLAttributes<HTMLElement>
 export function Header({ className, children, ...props }: HeaderProps) {
   return (
     <header
+      data-slot='app-header'
       className={cn(
-        'sticky top-0 z-40 h-[var(--app-header-height,3rem)] w-full shrink-0 bg-transparent',
+        'bg-card/95 border-border/80 sticky top-0 z-40 h-[var(--app-header-height,3rem)] w-full shrink-0 border-b shadow-[0_1px_2px_rgba(11,22,51,0.04)] backdrop-blur-md',
         className
       )}
       {...props}

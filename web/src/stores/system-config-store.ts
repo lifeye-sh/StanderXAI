@@ -99,6 +99,31 @@ export const useSystemConfigStore = create<SystemConfigState>()(
         config: state.config,
         loadedLogoUrl: state.loadedLogoUrl,
       }),
+      merge: (persistedState, currentState) => {
+        const persisted = persistedState as Partial<SystemConfigState> | undefined
+        const isLegacyDefaultLogo = (url?: string) =>
+          !url || url === '/logo.png' || url === '/stander-logo.png'
+        const mergedLogo = isLegacyDefaultLogo(persisted?.config?.logo)
+          ? DEFAULT_LOGO
+          : persisted!.config!.logo
+        const mergedLoadedLogo = isLegacyDefaultLogo(persisted?.loadedLogoUrl)
+          ? DEFAULT_LOGO
+          : persisted!.loadedLogoUrl!
+        return {
+          ...currentState,
+          ...persisted,
+          config: {
+            ...currentState.config,
+            ...persisted?.config,
+            logo: mergedLogo,
+            currency: {
+              ...currentState.config.currency,
+              ...persisted?.config?.currency,
+            },
+          },
+          loadedLogoUrl: mergedLoadedLogo,
+        }
+      },
     }
   )
 )

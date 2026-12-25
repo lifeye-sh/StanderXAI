@@ -240,6 +240,7 @@ func PostWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, mod
 	if err := SettleBilling(ctx, relayInfo, quota); err != nil {
 		logger.LogError(ctx, common.LogText("error settling billing: %s", err.Error()))
 	}
+	wssDualLedger := SettleDualLedgerAndCost(ctx, relayInfo, quota, tieredResult)
 
 	logModel := modelName
 	logContent = append(logContent, extraContent...)
@@ -250,18 +251,22 @@ func PostWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, mod
 	}
 	attachQuotaSaturation(ctx, relayInfo, other)
 	model.RecordConsumeLog(ctx, relayInfo.UserId, model.RecordConsumeLogParams{
-		ChannelId:        relayInfo.ChannelId,
-		PromptTokens:     usage.InputTokens,
-		CompletionTokens: usage.OutputTokens,
-		ModelName:        logModel,
-		TokenName:        tokenName,
-		Quota:            quota,
-		Content:          logContent,
-		TokenId:          relayInfo.TokenId,
-		UseTimeSeconds:   int(useTimeSeconds),
-		IsStream:         relayInfo.IsStream,
-		Group:            relayInfo.UsingGroup,
-		Other:            other,
+		ChannelId:         relayInfo.ChannelId,
+		BillingUserId:     wssDualLedger.BillingUserId,
+		PromptTokens:      usage.InputTokens,
+		CompletionTokens:  usage.OutputTokens,
+		ModelName:         logModel,
+		TokenName:         tokenName,
+		Quota:             quota,
+		PaidQuota:         wssDualLedger.PaidQuota,
+		BonusQuota:        wssDualLedger.BonusQuota,
+		UpstreamCostQuota: wssDualLedger.UpstreamCostQuota,
+		Content:           logContent,
+		TokenId:           relayInfo.TokenId,
+		UseTimeSeconds:    int(useTimeSeconds),
+		IsStream:          relayInfo.IsStream,
+		Group:             relayInfo.UsingGroup,
+		Other:             other,
 	})
 }
 
@@ -379,6 +384,7 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 	if err := SettleBilling(ctx, relayInfo, quota); err != nil {
 		logger.LogError(ctx, common.LogText("error settling billing: %s", err.Error()))
 	}
+	audioDualLedger := SettleDualLedgerAndCost(ctx, relayInfo, quota, tieredResult)
 
 	logModel := billingModelName
 	logContent = append(logContent, extraContent...)
@@ -389,18 +395,22 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 	}
 	attachQuotaSaturation(ctx, relayInfo, other)
 	model.RecordConsumeLog(ctx, relayInfo.UserId, model.RecordConsumeLogParams{
-		ChannelId:        relayInfo.ChannelId,
-		PromptTokens:     usage.PromptTokens,
-		CompletionTokens: usage.CompletionTokens,
-		ModelName:        logModel,
-		TokenName:        tokenName,
-		Quota:            quota,
-		Content:          logContent,
-		TokenId:          relayInfo.TokenId,
-		UseTimeSeconds:   int(useTimeSeconds),
-		IsStream:         relayInfo.IsStream,
-		Group:            relayInfo.UsingGroup,
-		Other:            other,
+		ChannelId:         relayInfo.ChannelId,
+		BillingUserId:     audioDualLedger.BillingUserId,
+		PromptTokens:      usage.PromptTokens,
+		CompletionTokens:  usage.CompletionTokens,
+		ModelName:         logModel,
+		TokenName:         tokenName,
+		Quota:             quota,
+		PaidQuota:         audioDualLedger.PaidQuota,
+		BonusQuota:        audioDualLedger.BonusQuota,
+		UpstreamCostQuota: audioDualLedger.UpstreamCostQuota,
+		Content:           logContent,
+		TokenId:           relayInfo.TokenId,
+		UseTimeSeconds:    int(useTimeSeconds),
+		IsStream:          relayInfo.IsStream,
+		Group:             relayInfo.UsingGroup,
+		Other:             other,
 	})
 	relayInfo.PerformanceOutputTokens = int64(usage.CompletionTokens)
 }

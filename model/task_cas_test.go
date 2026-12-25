@@ -59,6 +59,7 @@ func TestMain(m *testing.M) {
 		&UserSubscription{},
 		&UserOAuthBinding{},
 		&PerfMetric{},
+		&ChannelSLAMetric{},
 		&SystemInstance{},
 		&SystemTask{},
 		&SystemTaskLock{},

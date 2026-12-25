@@ -83,6 +83,8 @@ export const channelSchema = z.object({
   models: z.string().default(''),
   group: z.string().default('default'),
   used_quota: z.number().default(0),
+  cost_ratio: z.number().nullish().default(1),
+  used_cost_quota: z.number().default(0),
   model_mapping: z.string().nullish(),
   status_code_mapping: z.string().nullish(),
   priority: z.number().nullish(),
@@ -403,6 +405,7 @@ export interface ChannelFormData {
   model_mapping?: string
   priority?: number
   weight?: number
+  cost_ratio?: number
   test_model?: string
   auto_ban?: number
   status: number

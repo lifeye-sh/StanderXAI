@@ -147,17 +147,22 @@ func ChargeViolationFeeIfNeeded(ctx *gin.Context, relayInfo *relaycommon.RelayIn
 		"violation_fee_marker": CSAMViolationMarker,
 	})
 
+	dualLedger := SettleDualLedgerAndCost(ctx, relayInfo, feeQuota, nil)
 	model.RecordConsumeLog(ctx, relayInfo.UserId, model.RecordConsumeLogParams{
-		ChannelId:      relayInfo.ChannelId,
-		ModelName:      relayInfo.OriginModelName,
-		TokenName:      tokenName,
-		Quota:          feeQuota,
-		Content:        []*common.Message{common.NewMessage("Violation fee charged")},
-		TokenId:        relayInfo.TokenId,
-		UseTimeSeconds: int(useTimeSeconds),
-		IsStream:       relayInfo.IsStream,
-		Group:          relayInfo.UsingGroup,
-		Other:          other,
+		ChannelId:         relayInfo.ChannelId,
+		BillingUserId:     dualLedger.BillingUserId,
+		ModelName:         relayInfo.OriginModelName,
+		TokenName:         tokenName,
+		Quota:             feeQuota,
+		PaidQuota:         dualLedger.PaidQuota,
+		BonusQuota:        dualLedger.BonusQuota,
+		UpstreamCostQuota: dualLedger.UpstreamCostQuota,
+		Content:           []*common.Message{common.NewMessage("Violation fee charged")},
+		TokenId:           relayInfo.TokenId,
+		UseTimeSeconds:    int(useTimeSeconds),
+		IsStream:          relayInfo.IsStream,
+		Group:             relayInfo.UsingGroup,
+		Other:             other,
 	})
 
 	return true

@@ -16,9 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { CherryStudio } from '@lobehub/icons'
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, BookOpen } from 'lucide-react'
+import {
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Cpu,
+  Globe2,
+  Lock,
+  Sparkles,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -31,19 +38,20 @@ interface HeroProps {
   isAuthenticated?: boolean
 }
 
-// Stylized three-dots indicator representing "More"
-const MoreIcon = () => (
-  <svg
-    className='text-muted-foreground/60 group-hover:text-foreground size-6 shrink-0 transition-colors'
-    viewBox='0 0 24 24'
-    fill='none'
-    xmlns='http://www.w3.org/2000/svg'
-  >
-    <circle cx='6' cy='12' r='2' fill='currentColor' />
-    <circle cx='12' cy='12' r='2' fill='currentColor' />
-    <circle cx='18' cy='12' r='2' fill='currentColor' />
-  </svg>
-)
+const MODEL_FAMILIES = [
+  { name: 'OpenAI', tag: 'GPT-4.1 · o3' },
+  { name: 'Anthropic', tag: 'Claude 4' },
+  { name: 'Google', tag: 'Gemini 2.5' },
+  { name: 'DeepSeek', tag: 'R1 · V3' },
+]
+
+const COMPATIBLE_CLIENTS = [
+  'OpenAI SDK',
+  'Anthropic SDK',
+  'Cursor',
+  'Cherry Studio',
+  'Cline',
+]
 
 export function Hero(props: HeroProps) {
   const { t } = useTranslation()
@@ -57,12 +65,12 @@ export function Hero(props: HeroProps) {
       return (
         <Button
           variant='outline'
-          className='group border-border/50 hover:border-border hover:bg-muted/50 inline-flex h-11 items-center gap-1.5 rounded-lg px-5 text-sm font-medium'
+          className='group border-border bg-card/80 hover:border-primary/50 hover:bg-card inline-flex h-11 items-center gap-2 rounded-[7px] px-5 text-sm font-medium shadow-xs'
           render={
             <a href={docsUrl} target='_blank' rel='noopener noreferrer' />
           }
         >
-          <BookOpen className='text-muted-foreground/80 group-hover:text-foreground size-4 transition-colors duration-200' />
+          <BookOpen className='text-muted-foreground group-hover:text-primary size-4 transition-colors duration-200' />
           <span>{t('Docs')}</span>
         </Button>
       )
@@ -70,62 +78,69 @@ export function Hero(props: HeroProps) {
     return (
       <Button
         variant='outline'
-        className='group border-border/50 hover:border-border hover:bg-muted/50 inline-flex h-11 items-center gap-1.5 rounded-lg px-5 text-sm font-medium'
+        className='group border-border bg-card/80 hover:border-primary/50 hover:bg-card inline-flex h-11 items-center gap-2 rounded-[7px] px-5 text-sm font-medium shadow-xs'
         render={<Link to={docsUrl} />}
       >
-        <BookOpen className='text-muted-foreground/80 group-hover:text-foreground size-4 transition-colors duration-200' />
+        <BookOpen className='text-muted-foreground group-hover:text-primary size-4 transition-colors duration-200' />
         <span>{t('Docs')}</span>
       </Button>
     )
   }
 
   return (
-    <section className='relative z-10 overflow-hidden px-6 pt-24 pb-16 md:pt-32 md:pb-24 lg:pt-36 lg:pb-28'>
-      {/* Radial gradient background */}
+    <section className='relative z-10 overflow-hidden px-4 pt-24 pb-16 sm:px-6 md:pt-32 md:pb-24 lg:pt-36 lg:pb-28'>
+      {/* Architectural Blueprint Grid */}
       <div
         aria-hidden
-        className='pointer-events-none absolute inset-0 -z-10 opacity-25 dark:opacity-[0.12]'
+        className='pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_75%_65%_at_50%_20%,black_30%,transparent_100%)] bg-[size:44px_44px] opacity-45 dark:opacity-20'
+      />
+      {/* STANDER Cobalt & Signal Amber Atmospheric Glows */}
+      <div
+        aria-hidden
+        className='pointer-events-none absolute inset-0 -z-10 opacity-35 dark:opacity-25'
         style={{
           background: [
-            'radial-gradient(ellipse 60% 50% at 20% 20%, oklch(0.72 0.18 250 / 80%) 0%, transparent 70%)',
-            'radial-gradient(ellipse 50% 40% at 80% 15%, oklch(0.65 0.15 200 / 60%) 0%, transparent 70%)',
-            'radial-gradient(ellipse 40% 35% at 40% 80%, oklch(0.70 0.12 280 / 40%) 0%, transparent 70%)',
+            'radial-gradient(ellipse 52% 45% at 15% 18%, oklch(0.39 0.155 264 / 38%) 0%, transparent 72%)',
+            'radial-gradient(ellipse 46% 42% at 84% 16%, oklch(0.67 0.155 234 / 30%) 0%, transparent 70%)',
+            'radial-gradient(ellipse 38% 34% at 62% 85%, oklch(0.755 0.172 72 / 26%) 0%, transparent 72%)',
           ].join(', '),
         }}
       />
-      {/* Grid pattern */}
-      <div
-        aria-hidden
-        className='absolute inset-0 -z-10 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_30%,black_20%,transparent_100%)] bg-[size:4rem_4rem] opacity-[0.08]'
-      />
 
-      <div className='mx-auto grid max-w-6xl grid-cols-1 items-start gap-12 lg:grid-cols-12 lg:gap-8'>
-        {/* Left Column: Title, description, action buttons and application support */}
+      <div className='mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-10'>
+        {/* Left Column: Positioning, CTAs & Ecosystem */}
         <div className='flex flex-col items-start text-left lg:col-span-6'>
-          {/* Top Pill Badge */}
+          {/* Telemetry Eyebrow Pill */}
           <div
-            className='landing-animate-fade-up mb-5 inline-flex items-center gap-1.5 rounded-full border border-blue-500/20 bg-blue-500/5 px-3 py-1.5 text-[11px] font-medium text-blue-600 opacity-0 shadow-xs dark:border-blue-400/20 dark:bg-blue-400/5 dark:text-blue-400'
+            className='landing-animate-fade-up border-primary/20 bg-card/90 text-primary mb-6 inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium opacity-0 shadow-xs backdrop-blur-sm'
             style={{ animationDelay: '0ms' }}
           >
-            <span className='relative flex size-1.5'>
-              <span className='absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-75' />
-              <span className='relative inline-flex size-1.5 rounded-full bg-blue-500 dark:bg-blue-400' />
+            <span className='relative flex size-2'>
+              <span className='bg-warning absolute inline-flex h-full w-full animate-ping rounded-full opacity-75' />
+              <span className='bg-warning relative inline-flex size-2 rounded-full' />
             </span>
-            <span>{t('AI Application Infrastructure Foundation')}</span>
+            <span className='font-mono text-[11px] font-semibold tracking-wider uppercase'>
+              GLOBAL LLM INFRASTRUCTURE
+            </span>
+            <span className='text-border'>|</span>
+            <span className='text-muted-foreground text-[11px]'>
+              {t('AI Application Infrastructure Foundation')}
+            </span>
           </div>
 
           <h1
-            className='landing-animate-fade-up text-[clamp(2.25rem,4.5vw,3.25rem)] leading-[1.15] font-bold tracking-tight'
+            className='landing-animate-fade-up text-[clamp(2.35rem,4.6vw,3.6rem)] leading-[1.1] font-bold tracking-tight opacity-0'
             style={{ animationDelay: '60ms' }}
           >
             {t('Unified API Gateway for')}
             <br />
-            <span className='bg-gradient-to-r from-blue-400 via-violet-400 to-purple-500 bg-clip-text text-transparent'>
+            <span className='bg-gradient-to-r from-[#15338E] via-[#2563EB] to-[#F59E0B] bg-clip-text text-transparent dark:from-[#60A5FA] dark:via-[#38BDF8] dark:to-[#FBBF24]'>
               {t('Vast Range of AI Models')}
             </span>
           </h1>
+
           <p
-            className='landing-animate-fade-up text-muted-foreground/80 mt-5 max-w-xl text-base leading-relaxed opacity-0 md:text-[15px]'
+            className='landing-animate-fade-up text-muted-foreground mt-5 max-w-xl text-base leading-relaxed opacity-0'
             style={{ animationDelay: '120ms' }}
           >
             {t(
@@ -133,6 +148,7 @@ export function Hero(props: HeroProps) {
             )}
           </p>
 
+          {/* Primary Actions */}
           <div
             className='landing-animate-fade-up mt-8 flex flex-wrap items-center gap-3 opacity-0'
             style={{ animationDelay: '180ms' }}
@@ -140,18 +156,25 @@ export function Hero(props: HeroProps) {
             {props.isAuthenticated ? (
               <>
                 <Button
-                  className='group h-11 rounded-lg px-5 text-sm font-medium'
+                  className='group h-11 rounded-[7px] px-6 text-sm font-semibold shadow-[0_6px_20px_-6px_rgba(24,56,153,0.55)]'
                   render={<Link to='/dashboard' />}
                 >
                   {t('Go to Dashboard')}
                   <ArrowRight className='ml-1.5 size-4 transition-transform duration-200 group-hover:translate-x-0.5' />
+                </Button>
+                <Button
+                  variant='outline'
+                  className='border-border bg-card/80 hover:border-primary/50 hover:bg-card h-11 rounded-[7px] px-5 text-sm font-medium shadow-xs'
+                  render={<Link to='/pricing' />}
+                >
+                  {t('View Pricing')}
                 </Button>
                 {renderDocsButton()}
               </>
             ) : (
               <>
                 <Button
-                  className='group h-11 rounded-lg px-5 text-sm font-medium'
+                  className='group h-11 rounded-[7px] px-6 text-sm font-semibold shadow-[0_6px_20px_-6px_rgba(24,56,153,0.55)]'
                   render={<Link to='/sign-up' />}
                 >
                   {t('Get Started')}
@@ -159,7 +182,7 @@ export function Hero(props: HeroProps) {
                 </Button>
                 <Button
                   variant='outline'
-                  className='border-border/50 hover:border-border hover:bg-muted/50 h-11 rounded-lg px-5 text-sm font-medium'
+                  className='border-border bg-card/80 hover:border-primary/50 hover:bg-card h-11 rounded-[7px] px-5 text-sm font-medium shadow-xs'
                   render={<Link to='/pricing' />}
                 >
                   {t('View Pricing')}
@@ -169,75 +192,117 @@ export function Hero(props: HeroProps) {
             )}
           </div>
 
-          {/* Supported Apps (参考图二样式，进行卡片化和信息扩充设计，增加视觉高度) */}
+          {/* Enterprise Trust Micro-Signals */}
           <div
-            className='landing-animate-fade-up mt-10 w-full max-w-xl opacity-0'
-            style={{ animationDelay: '240ms' }}
+            className='landing-animate-fade-up text-muted-foreground mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs opacity-0'
+            style={{ animationDelay: '220ms' }}
           >
-            <div className='mb-4 flex flex-col gap-1'>
-              <span className='text-muted-foreground/50 text-[10px] font-bold tracking-[0.15em] uppercase'>
-                {t('Supported Applications')}
+            <span className='inline-flex items-center gap-1.5'>
+              <CheckCircle2 className='text-success size-3.5' />
+              <span>OpenAI · Claude · Gemini</span>
+            </span>
+            <span className='inline-flex items-center gap-1.5'>
+              <Lock className='text-primary size-3.5' />
+              <span>AES-256-GCM Key Vault</span>
+            </span>
+            <span className='inline-flex items-center gap-1.5'>
+              <Globe2 className='text-warning size-3.5' />
+              <span>Stripe Billing &amp; Teams</span>
+            </span>
+          </div>
+
+          {/* Model Providers & Compatible SDKs Grid */}
+          <div
+            className='landing-animate-fade-up border-border/80 bg-card/75 mt-8 w-full max-w-xl rounded-[8px] border p-4 opacity-0 shadow-xs backdrop-blur-sm'
+            style={{ animationDelay: '260ms' }}
+          >
+            <div className='mb-3 flex items-center justify-between'>
+              <span className='text-muted-foreground inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wider uppercase'>
+                <Cpu className='text-primary size-3.5' />
+                {t('Multi-protocol Compatible')}
               </span>
-              <p className='text-muted-foreground/60 text-xs leading-relaxed'>
-                {t(
-                  'Supports one-click configuration and perfectly adapts to NewAPI multi-protocol configuration.'
-                )}
-              </p>
+              <span className='text-success font-mono text-[11px] font-medium'>
+                ● 4 Protocols Ready
+              </span>
             </div>
-            <div className='flex flex-wrap items-center gap-3'>
-              {/* Cherry Studio */}
-              <a
-                href='https://cherry-ai.com'
-                target='_blank'
-                rel='noopener noreferrer'
-                className='group border-border/40 bg-muted/15 text-foreground/80 hover:border-border hover:bg-muted/30 hover:text-foreground flex items-center gap-3 rounded-full border px-5 py-2.5 text-sm font-medium shadow-[0_1px_2.5px_rgba(0,0,0,0.01)] backdrop-blur-xs transition-all duration-300 hover:scale-[1.02]'
-              >
-                <CherryStudio.Color size={24} className='shrink-0' />
-                <span>Cherry Studio</span>
-              </a>
-
-              {/* CC Switch */}
-              <a
-                href='https://ccswitch.io'
-                target='_blank'
-                rel='noopener noreferrer'
-                className='group border-border/40 bg-muted/15 text-foreground/80 hover:border-border hover:bg-muted/30 hover:text-foreground flex items-center gap-3 rounded-full border px-5 py-2.5 text-sm font-medium shadow-[0_1px_2.5px_rgba(0,0,0,0.01)] backdrop-blur-xs transition-all duration-300 hover:scale-[1.02]'
-              >
-                <img
-                  src='https://ccswitch.io/favicon.png'
-                  alt='CC Switch'
-                  className='size-6 shrink-0 rounded-md object-contain'
-                  onError={(e) => {
-                    // Fallback to a styled text avatar if the remote favicon fails to load in sandbox or local environments
-                    e.currentTarget.style.display = 'none'
-                    const fallback = e.currentTarget.nextSibling as HTMLElement
-                    if (fallback) fallback.style.display = 'flex'
-                  }}
-                />
-                <span
-                  style={{ display: 'none' }}
-                  className='size-6 shrink-0 items-center justify-center rounded-md bg-blue-500/10 text-[10px] font-bold text-blue-600 dark:bg-blue-400/10 dark:text-blue-400'
+            <div className='grid grid-cols-2 gap-2 sm:grid-cols-4'>
+              {MODEL_FAMILIES.map((item) => (
+                <div
+                  key={item.name}
+                  className='border-border/70 bg-background/80 hover:border-primary/40 rounded-[6px] border px-2.5 py-2 transition-colors'
                 >
-                  CC
+                  <div className='text-foreground text-xs font-semibold'>
+                    {item.name}
+                  </div>
+                  <div className='text-muted-foreground mt-0.5 font-mono text-[10px]'>
+                    {item.tag}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className='border-border/60 text-muted-foreground mt-3 flex flex-wrap items-center gap-1.5 border-t pt-2.5 text-[11px]'>
+              <Sparkles className='text-warning size-3 shrink-0' />
+              <span className='mr-1 font-medium'>
+                {t('Supported Applications')}:
+              </span>
+              {COMPATIBLE_CLIENTS.map((client) => (
+                <span
+                  key={client}
+                  className='bg-muted/80 text-foreground/80 rounded px-1.5 py-0.5 font-mono text-[10px]'
+                >
+                  {client}
                 </span>
-                <span>CC Switch</span>
-              </a>
-
-              {/* "更多" */}
-              <div className='group border-border/40 bg-muted/15 text-foreground/55 hover:border-border hover:bg-muted/30 hover:text-foreground flex cursor-default items-center gap-2.5 rounded-full border px-5 py-2.5 text-sm font-medium shadow-[0_1px_2.5px_rgba(0,0,0,0.01)] backdrop-blur-xs transition-all duration-300 hover:scale-[1.02]'>
-                <MoreIcon />
-                <span>{t('More Apps')}</span>
-              </div>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Right Column: Hero Terminal API Demo */}
+        {/* Right Column: Scheme C Royal Navy Command Console Frame */}
         <div
-          className='landing-animate-fade-up flex w-full justify-center opacity-0 lg:col-span-6'
-          style={{ animationDelay: '320ms' }}
+          className='landing-animate-fade-up flex w-full flex-col opacity-0 lg:col-span-6'
+          style={{ animationDelay: '300ms' }}
         >
-          <HeroTerminalDemo className='mt-8 lg:mt-0' />
+          <div
+            className='stander-cobalt-grid relative overflow-hidden rounded-[10px] border border-blue-400/25 p-3 shadow-[0_24px_60px_-18px_rgba(8,19,48,0.55)] sm:p-4'
+            style={{
+              background:
+                'linear-gradient(150deg, #07122e 0%, #0d2057 55%, #142f7a 100%)',
+            }}
+          >
+            {/* Cobalt-to-Amber Signature Top Glow Hairline */}
+            <div
+              aria-hidden
+              className='absolute inset-x-0 top-0 h-[2px]'
+              style={{
+                background:
+                  'linear-gradient(90deg, #15338E 0%, #38BDF8 55%, #F59E0B 100%)',
+              }}
+            />
+
+            {/* Live Edge Telemetry Strip */}
+            <div className='mb-3 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-mono text-blue-100/80'>
+              <div className='flex items-center gap-2'>
+                <span className='inline-flex items-center gap-1.5 rounded bg-emerald-500/15 px-2 py-0.5 text-emerald-300'>
+                  <span className='size-1.5 rounded-full bg-emerald-400' />
+                  EDGE LIVE
+                </span>
+                <span className='text-blue-200/75'>US-E · EU-W · AP-SG</span>
+              </div>
+              <div className='flex items-center gap-3 text-blue-200/75'>
+                <span>SLA 99.95%</span>
+                <span className='text-amber-300'>TTFT ~240ms</span>
+              </div>
+            </div>
+
+            {/* Interactive Multi-Protocol Terminal Demo */}
+            <HeroTerminalDemo className='w-full max-w-none' />
+
+            {/* Bottom Protocol Status Footer */}
+            <div className='mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-1 pt-2.5 font-mono text-[10px] text-blue-200/70'>
+              <span>AUTO FAILOVER · PROMPT CACHE · RPM/TPM GUARD</span>
+              <span className='text-amber-300/90'>STANDER ROUTER v2</span>
+            </div>
+          </div>
         </div>
       </div>
     </section>

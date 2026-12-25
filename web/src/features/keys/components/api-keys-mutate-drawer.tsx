@@ -748,6 +748,70 @@ export function ApiKeysMutateDrawer({
                       )}
                     />
 
+                    <div className='grid gap-4 sm:grid-cols-2'>
+                      <FormField
+                        control={form.control}
+                        name='rpm_limit'
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>{t('RPM Limit')}</FormLabel>
+                            <FormControl>
+                              <Input
+                                type='number'
+                                min={0}
+                                step={1}
+                                placeholder='0'
+                                value={field.value ?? 0}
+                                onChange={(e) =>
+                                  field.onChange(
+                                    Math.max(
+                                      0,
+                                      Number.parseInt(e.target.value, 10) || 0
+                                    )
+                                  )
+                                }
+                              />
+                            </FormControl>
+                            <FormDescription>
+                              {t('Requests per minute (0 = unlimited)')}
+                            </FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name='tpm_limit'
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>{t('TPM Limit')}</FormLabel>
+                            <FormControl>
+                              <Input
+                                type='number'
+                                min={0}
+                                step={1000}
+                                placeholder='0'
+                                value={field.value ?? 0}
+                                onChange={(e) =>
+                                  field.onChange(
+                                    Math.max(
+                                      0,
+                                      Number.parseInt(e.target.value, 10) || 0
+                                    )
+                                  )
+                                }
+                              />
+                            </FormControl>
+                            <FormDescription>
+                              {t('Tokens per minute (0 = unlimited)')}
+                            </FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
                     <FormField
                       control={form.control}
                       name='allow_user_quota_query'

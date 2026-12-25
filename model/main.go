@@ -371,6 +371,7 @@ func migrateDB() error {
 		&CustomOAuthProvider{},
 		&UserOAuthBinding{},
 		&PerfMetric{},
+		&ChannelSLAMetric{},
 		&SystemInstance{},
 		&SystemTask{},
 		&SystemTaskLock{},
@@ -417,7 +418,23 @@ func migrateClickHouseLogDB() error {
 	if err := LOG_DB.Exec(clickHouseLogCreateTableSQL(ttlDays)).Error; err != nil {
 		return err
 	}
+	for _, stmt := range clickHouseLogAlterStatements() {
+		if err := LOG_DB.Exec(stmt).Error; err != nil {
+			return err
+		}
+	}
 	return syncClickHouseLogTTL(ttlDays)
+}
+
+func clickHouseLogAlterStatements() []string {
+	return []string{
+		"ALTER TABLE logs ADD COLUMN IF NOT EXISTS billing_user_id Int32 DEFAULT 0 AFTER user_id",
+		"ALTER TABLE logs ADD COLUMN IF NOT EXISTS paid_quota Int64 DEFAULT 0 AFTER quota",
+		"ALTER TABLE logs ADD COLUMN IF NOT EXISTS bonus_quota Int64 DEFAULT 0 AFTER paid_quota",
+		"ALTER TABLE logs ADD COLUMN IF NOT EXISTS upstream_cost_quota Int64 DEFAULT 0 AFTER bonus_quota",
+		"ALTER TABLE logs ADD INDEX IF NOT EXISTS idx_billing_user_id billing_user_id TYPE minmax GRANULARITY 4",
+		"ALTER TABLE logs ADD INDEX IF NOT EXISTS idx_channel_id channel_id TYPE set(256) GRANULARITY 4",
+	}
 }
 
 func clickHouseLogTTLDays() int {
@@ -448,6 +465,7 @@ func clickHouseLogCreateTableSQL(ttlDays int) string {
 CREATE TABLE IF NOT EXISTS logs (
 	id Int64 DEFAULT 0,
 	user_id Int32 DEFAULT 0,
+	billing_user_id Int32 DEFAULT 0,
 	created_at Int64 DEFAULT 0,
 	type Int32 DEFAULT 0,
 	content String DEFAULT '',
@@ -455,6 +473,9 @@ CREATE TABLE IF NOT EXISTS logs (
 	token_name String DEFAULT '',
 	model_name String DEFAULT '',
 	quota Int32 DEFAULT 0,
+	paid_quota Int64 DEFAULT 0,
+	bonus_quota Int64 DEFAULT 0,
+	upstream_cost_quota Int64 DEFAULT 0,
 	prompt_tokens Int32 DEFAULT 0,
 	completion_tokens Int32 DEFAULT 0,
 	use_time Int32 DEFAULT 0,
@@ -532,6 +553,10 @@ func ensureSubscriptionPlanTableSQLite() error {
 ` + "`upgrade_group`" + ` varchar(64) DEFAULT '',
 ` + "`downgrade_group`" + ` varchar(64) DEFAULT '',
 ` + "`total_amount`" + ` bigint NOT NULL DEFAULT 0,
+` + "`plan_type`" + ` varchar(32) DEFAULT 'personal',
+` + "`min_seats`" + ` integer DEFAULT 1,
+` + "`max_seats`" + ` integer DEFAULT 0,
+` + "`per_seat_quota`" + ` bigint DEFAULT 0,
 ` + "`quota_reset_period`" + ` varchar(16) DEFAULT 'never',
 ` + "`quota_reset_custom_seconds`" + ` bigint DEFAULT 0,
 ` + "`created_at`" + ` bigint,
@@ -569,6 +594,10 @@ PRIMARY KEY (` + "`id`" + `)
 		{Name: "upgrade_group", DDL: "`upgrade_group` varchar(64) DEFAULT ''"},
 		{Name: "downgrade_group", DDL: "`downgrade_group` varchar(64) DEFAULT ''"},
 		{Name: "total_amount", DDL: "`total_amount` bigint NOT NULL DEFAULT 0"},
+		{Name: "plan_type", DDL: "`plan_type` varchar(32) DEFAULT 'personal'"},
+		{Name: "min_seats", DDL: "`min_seats` integer DEFAULT 1"},
+		{Name: "max_seats", DDL: "`max_seats` integer DEFAULT 0"},
+		{Name: "per_seat_quota", DDL: "`per_seat_quota` bigint DEFAULT 0"},
 		{Name: "quota_reset_period", DDL: "`quota_reset_period` varchar(16) DEFAULT 'never'"},
 		{Name: "quota_reset_custom_seconds", DDL: "`quota_reset_custom_seconds` bigint DEFAULT 0"},
 		{Name: "created_at", DDL: "`created_at` bigint"},

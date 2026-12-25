@@ -11,7 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const userCacheSchemaVersion = 2
+const userCacheSchemaVersion = 3
 
 type UserBase struct {
 	Id             int    `json:"id"`
@@ -22,10 +22,23 @@ type UserBase struct {
 	Role           int    `json:"role"`
 	Username       string `json:"username"`
 	Setting        string `json:"setting"`
+	AccountType    int    `json:"account_type"`
+	ParentUserId   int    `json:"parent_user_id"`
+	SeatQuotaLimit int64  `json:"seat_quota_limit"`
 	AuthVersion    int64  `json:"-"`
 	CacheSchema    int    `json:"-"`
 	CacheExpiresAt int64  `json:"-"`
 	CacheMAC       string `json:"-"`
+}
+
+func (user *UserBase) BillingUserId() int {
+	if user == nil {
+		return 0
+	}
+	if user.AccountType == common.AccountTypeEnterpriseSeat && user.ParentUserId > 0 {
+		return user.ParentUserId
+	}
+	return user.Id
 }
 
 func (user UserBase) cacheMAC() (string, error) {
@@ -45,6 +58,9 @@ func (user *UserBase) WriteContext(c *gin.Context) {
 	common.SetContextKey(c, constant.ContextKeyUserEmail, user.Email)
 	common.SetContextKey(c, constant.ContextKeyUserName, user.Username)
 	common.SetContextKey(c, constant.ContextKeyUserSetting, user.GetSetting())
+	common.SetContextKey(c, constant.ContextKeyAccountType, user.AccountType)
+	common.SetContextKey(c, constant.ContextKeyParentUserId, user.ParentUserId)
+	common.SetContextKey(c, constant.ContextKeyBillingUserId, user.BillingUserId())
 }
 
 func (user *UserBase) GetSetting() dto.UserSetting {

@@ -2404,6 +2404,36 @@ export function ChannelMutateDrawer({
 
       <FormField
         control={form.control}
+        name='cost_ratio'
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>{t('Upstream Cost Ratio')}</FormLabel>
+            <FormControl>
+              <Input
+                type='number'
+                min={0}
+                max={10}
+                step='0.01'
+                placeholder='1.0'
+                value={field.value ?? 1}
+                onChange={(e) => {
+                  const parsed = Number.parseFloat(e.target.value)
+                  field.onChange(Number.isFinite(parsed) ? parsed : 1)
+                }}
+              />
+            </FormControl>
+            <FormDescription>
+              {t(
+                'Procurement cost multiplier relative to standard model pricing (e.g. 0.70 = 30% discount; default 1.0)'
+              )}
+            </FormDescription>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+
+      <FormField
+        control={form.control}
         name='test_model'
         render={({ field }) => (
           <FormItem>

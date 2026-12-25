@@ -11,6 +11,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/prommetrics"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/perf_metrics_setting"
@@ -67,6 +68,24 @@ func RecordRelayResult(ctx context.Context, info *relaycommon.RelayInfo, apiErr 
 		OutputTokens: info.PerformanceOutputTokens,
 		GenerationMs: generationMs,
 	})
+	statusCode := 200
+	if apiErr != nil && apiErr.StatusCode > 0 {
+		statusCode = apiErr.StatusCode
+	}
+	outcomeLabel := "success"
+	if outcome != OutcomeSuccess {
+		if statusCode == 429 {
+			outcomeLabel = "rate_limit_429"
+		} else if statusCode >= 500 {
+			outcomeLabel = "error_5xx"
+		} else {
+			outcomeLabel = "error"
+		}
+	}
+	if info.ChannelMeta != nil && info.ChannelId > 0 {
+		recordChannelSLASample(info.ChannelId, outcome == OutcomeSuccess, statusCode, latencyMs, ttftMs, hasTtft, info.PerformanceOutputTokens, generationMs)
+		prommetrics.ObserveRelay(info.OriginModelName, info.ChannelId, outcomeLabel, latencyMs, ttftMs, hasTtft, info.PerformanceOutputTokens)
+	}
 }
 
 // RecordTaskResult samples one async task exactly once, at its terminal

@@ -19,8 +19,10 @@ For commercial licensing, please contact support@quantumnous.com
 import {
   Activity,
   Box,
+  Building2,
   ClipboardList,
   CreditCard,
+  DollarSign,
   FileText,
   FlaskConical,
   Key,
@@ -118,6 +120,11 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             icon: Wallet,
           },
           {
+            title: t('Team Seats'),
+            url: '/team-seats',
+            icon: Building2,
+          },
+          {
             title: t('Profile'),
             url: '/profile',
             icon: User,
@@ -157,6 +164,11 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('Subscriptions'),
             url: '/subscriptions',
             icon: CreditCard,
+          },
+          {
+            title: t('Revenue & Margin'),
+            url: '/revenue',
+            icon: DollarSign,
           },
           {
             title: t('System Info'),

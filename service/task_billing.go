@@ -82,15 +82,20 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, task *model
 		other.SetAdmin("request_plugins", info.RequestPluginSteps)
 	}
 	appendRequestPluginRecord(info, other)
+	dualLedger := SettleDualLedgerAndCost(c, info, info.PriceData.Quota, nil)
 	model.RecordConsumeLog(c, info.UserId, model.RecordConsumeLogParams{
-		ChannelId: info.ChannelId,
-		ModelName: info.OriginModelName,
-		TokenName: tokenName,
-		Quota:     info.PriceData.Quota,
-		Content:   logContent,
-		TokenId:   info.TokenId,
-		Group:     info.UsingGroup,
-		Other:     other,
+		ChannelId:         info.ChannelId,
+		BillingUserId:     dualLedger.BillingUserId,
+		ModelName:         info.OriginModelName,
+		TokenName:         tokenName,
+		Quota:             info.PriceData.Quota,
+		PaidQuota:         dualLedger.PaidQuota,
+		BonusQuota:        dualLedger.BonusQuota,
+		UpstreamCostQuota: dualLedger.UpstreamCostQuota,
+		Content:           logContent,
+		TokenId:           info.TokenId,
+		Group:             info.UsingGroup,
+		Other:             other,
 	})
 	model.UpdateUserUsedQuotaAndRequestCount(info.UserId, info.PriceData.Quota)
 	model.UpdateChannelUsedQuota(info.ChannelId, info.PriceData.Quota)
