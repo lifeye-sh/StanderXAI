@@ -1,355 +1,177 @@
 <div align="center">
 
-![new-api](/web/public/logo.png)
+<img src="./web/public/stander-mark.png" alt="Stander XAI Logo" width="84" />
 
-# New API
+# Stander XAI
 
-**连接模型、应用与 Agent 的 AI 网关**
+**面向全球业务的商业级多模型大模型网关与企业 AI 基础设施平台**
 
 <p align="center">
-  <strong>简体中文</strong> |
-  <a href="./README.zh_TW.md">繁體中文</a> |
   <a href="./README.md">English</a> |
-  <a href="./README.fr.md">Français</a> |
-  <a href="./README.ja.md">日本語</a>
+  <strong>简体中文</strong>
 </p>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/Calcium-Ion/new-api/main/LICENSE">
-    <img src="https://img.shields.io/github/license/Calcium-Ion/new-api?color=brightgreen" alt="license">
-  </a><!--
-  --><a href="https://github.com/Calcium-Ion/new-api/releases/latest">
-    <img src="https://img.shields.io/github/v/release/Calcium-Ion/new-api?color=brightgreen&include_prereleases" alt="release">
-  </a><!--
-  --><a href="https://hub.docker.com/r/CalciumIon/new-api">
-    <img src="https://img.shields.io/badge/docker-dockerHub-blue" alt="docker">
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/license-AGPL--3.0-183899?style=flat-square" alt="License: AGPL-3.0" />
   </a>
-  <a href="https://atomgit.com/QuantumNous/new-api" target="_blank">
-    <img alt="AtomGit G-Star" src="https://atomgit.com/QuantumNous/new-api/star/badge.svg"/>
-  </a>
+  <img src="https://img.shields.io/badge/Go-1.25%2B-0EA5E9?style=flat-square" alt="Go" />
+  <img src="https://img.shields.io/badge/React-19%20%2B%20Tailwind%204-F59E0B?style=flat-square" alt="React 19" />
+  <img src="https://img.shields.io/badge/Storage-PostgreSQL%20%7C%20MySQL%20%7C%20ClickHouse-059669?style=flat-square" alt="Storage" />
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/20180" target="_blank">
-    <img src="https://trendshift.io/api/badge/repositories/20180" alt="QuantumNous%2Fnew-api | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/>
-  </a>
-  <br>
-  <a href="https://hellogithub.com/repository/QuantumNous/new-api" target="_blank">
-    <img src="https://api.hellogithub.com/v1/widgets/recommend.svg?rid=539ac4217e69431684ad4a0bab768811&claim_uid=tbFPfKIDHpc4TzR" alt="Featured｜HelloGitHub" style="width: 250px; height: 54px;" width="250" height="54" />
-  </a><!--
-  -->
-  <a href="https://atomgit.com/QuantumNous/new-api" target="_blank">
-    <img alt="AtomGit G-Star" src="https://atomgit.com/QuantumNous/new-api/star/new_badge.svg" width="250" height="55" />
-  </a>
-</p>
-
-<p align="center">
-  <a href="#screenshots">项目截图</a> •
-  <a href="#capabilities">核心能力</a> •
-  <a href="#quick-start">快速开始</a> •
-  <a href="#deployment">部署运维</a> •
-  <a href="#development">开发扩展</a> •
-  <a href="#documentation">文档社区</a>
+  <a href="#项目简介">项目简介</a> •
+  <a href="#核心商业化能力">核心能力</a> •
+  <a href="#协议与接口">协议与接口</a> •
+  <a href="#企业团队模式-b使用流程">企业团队</a> •
+  <a href="#快速部署">快速部署</a> •
+  <a href="#关键环境变量">环境变量</a> •
+  <a href="#开源协议与声明">开源协议</a>
 </p>
 
 </div>
 
 ---
 
-## 📝 项目说明
+<a id="项目简介"></a>
 
-New API 是面向应用、Agent 和团队的自托管 AI 网关。将不同厂商的模型服务接入统一入口，在同一套控制台中管理渠道、访问权限、用量与成本。
+## 项目简介
 
-你可以用它为团队分配已授权的模型资源，在切换上游时减少客户端改动，或搭建自己的多模型服务。支持接入 OpenAI、Anthropic、Google Gemini、Azure OpenAI、AWS Bedrock、Vertex AI、DeepSeek、通义千问及其他兼容服务。
+**Stander XAI** 是基于 [QuantumNous/new-api](https://github.com/QuantumNous/new-api) 深度定制的海外商业化多模型 API 网关平台。上游统一接入 OpenAI、Anthropic、Google Gemini / Vertex AI、Azure OpenAI、AWS Bedrock、DeepSeek、Qwen 等主流大模型供应商；下游面向海外个人开发者与企业团队提供统一接口、双账本计费、Stripe 商业发票与自动续费、企业按坐席订阅、上游加密密钥库、实时 SLA 监控以及全新重构的 **曜石蓝双极指挥舱（Scheme C）** 控制台界面。
 
 > [!IMPORTANT]
-> - 本项目仅面向合法授权的 AI API 网关、组织内部鉴权、多模型管理、用量统计、成本核算和私有化部署场景。
-> - 使用者必须合法取得上游 API Key、账号、模型服务或接口权限，并遵守上游服务条款及适用法律法规。
-> - 使用者应确保其使用方式符合上游服务条款及适用法律法规。
-> - 面向公众提供生成式人工智能服务时，使用者应遵守[《生成式人工智能服务管理暂行办法》](http://www.cac.gov.cn/2023-07/13/c_1690898327029107.htm)等监管要求，自行完成所在司法辖区要求的备案、许可、内容安全、实名、日志留存、税务和上游授权等合规义务。
-
-<!-- -->
-
-> [!WARNING]
-> 将本项目作为面向公众的生成式 AI 服务或 API 转售服务运营时，使用者应先完成备案、内容安全、实名、日志留存、税务、支付和上游授权等合规义务。
+> - 本项目仅用于合法合规的 AI API 网关路由、企业组织鉴权、多模型调度、用量分析与成本核算场景。
+> - 运营方需合法获取上游模型密钥与授权，并严格遵守上游服务条款及所在司法管辖区的税务、隐私与内容合规要求。
 
 ---
 
-<a id="screenshots"></a>
+<a id="核心商业化能力"></a>
 
-## 项目截图
+## 核心商业化能力
 
-以下账号、渠道、插件安装状态、用量、价格和费用均为模拟数据，插件市场展示官方目录。点击图片可查看原图。
+### 1. 下游客户能力（个人用户 + 企业团队）
+- **企业团队（Mode B · 管理员 + 坐席极简模式）**：企业管理员在 `/team-seats` 按坐席数订阅套餐（`seat_quantity`），团队成员共享额度池，支持为单个坐席设定周期消耗上限、随时冻结/移除坐席，以及通过 Stripe 按比例实时增减席位；企业坐席账号（`account_type = 2`）自动屏蔽钱包、团队管理与账单入口。
+- **Google OAuth 与多重认证**：原生支持海外常用的 Google OAuth 一键登录，以及邮箱密码、Passkey 和 TOTP 双重认证。
+- **API 密钥级 RPM / TPM 并发限流**：支持为每把 API 密钥单独设置每分钟请求数（`rpm_limit`）与每分钟 Token 限额（`tpm_limit`）。
+- **Stripe 客户门户与自动续费**：内置 Stripe Customer Portal（自助绑卡、填写 VAT/EIN 税号、下载合规 PDF 发票）以及 **Off-Session 低余额自动续费**，保障线上业务不中断。
+- **Stripe 退款与拒付风控**：Webhook 实时联动处理退款并按实付账本回退，遇到 Chargeback 拒付争议时自动冻结风险账号。
 
-| 数据看板 | 插件市场 |
+### 2. 上游供应商管理与监控
+- **AES-256-GCM 静态加密密钥库（`enc:v1:`）**：配置 `CHANNEL_KEY_SECRET`（或 `CRYPTO_SECRET`）后，上游渠道 API Key 自动加密落库并兼容旧明文平滑升级。
+- **独立采购成本核算（`cost_ratio`）**：将上游真实采购成本（`upstream_cost_quota` / `used_cost_quota`）与下游零售售价解耦，精确核算平台真实毛利。
+- **分渠道小时级 SLA 与 Prometheus 暴露**：持续聚合每个渠道的成功率、429/5xx 错误数、首字延迟（TTFT）与吞吐速度（`channel_sla_metrics`），并支持通过 `GET /api/metrics` 对接 Prometheus / Grafana。
+
+### 3. 平台运营、财务与视觉体系
+- **双账本权责发生制计费**：严格分离充值实付额度（`paid_quota`）与赠送体验额度（`bonus_quota`），采用「赠送优先消费、实付优先退款」机制，精确区分已确认营收与递延负债。
+- **ClickHouse 海量日志兼容**：支持通过 `LOG_SQL_DSN` 独立挂载 ClickHouse 存储海量调用日志，所有日志与财务聚合查询零跨库 `JOIN`。
+- **管理员营收与毛利看板（`/revenue`）**：一站式查看已确认充值营收、递延负债、上游采购成本（COGS）、净毛利率、分渠道 SLA/毛利矩阵，并支持一键导出财务对账 CSV。
+- **方案 C（曜石蓝双极指挥舱）全站视觉**：重构官网首页、左右分栏登录页、皇家蓝渐变导航侧栏与琥珀金激活光条，完整适配双极浅色与全暗黑模式，内置 7 国语言。
+
+---
+
+<a id="协议与接口"></a>
+
+## 协议与接口
+
+| 类别 | 核心路由 |
 | --- | --- |
-| [![数据看板：模拟请求量、费用和性能指标](assets/screenshots/dashboard.zh-CN.jpg)](assets/screenshots/dashboard.zh-CN.jpg) | [![插件市场：官方插件目录与模拟安装状态](assets/screenshots/plugin-marketplace.zh-CN.jpg)](assets/screenshots/plugin-marketplace.zh-CN.jpg) |
-| **模型广场** | **使用日志** |
-| [![模型广场：模拟模型价格与可用状态](assets/screenshots/models.zh-CN.jpg)](assets/screenshots/models.zh-CN.jpg) | [![使用日志：模拟 Token 用量、费用和响应耗时](assets/screenshots/usage-logs.zh-CN.jpg)](assets/screenshots/usage-logs.zh-CN.jpg) |
-
----
-
-## 🤝 我们信任的合作伙伴
-
-<p align="center">
-  <em>排名不分先后</em>
-</p>
-
-<p align="center">
-  <a href="https://www.cherry-ai.com/" target="_blank">
-    <img src="./docs/images/cherry-studio.png" alt="Cherry Studio" height="80" />
-  </a><!--
-  --><a href="https://github.com/iOfficeAI/AionUi/" target="_blank">
-    <img src="./docs/images/aionui.png" alt="Aion UI" height="80" />
-  </a><!--
-  --><a href="https://bda.pku.edu.cn/" target="_blank">
-    <img src="./docs/images/pku.png" alt="北京大学" height="80" />
-  </a><!--
-  --><a href="https://www.aliyun.com/" target="_blank">
-    <img src="./docs/images/aliyun.png" alt="阿里云" height="80" />
-  </a><!--
-  --><a href="https://io.net/" target="_blank">
-    <img src="./docs/images/io-net.png" alt="IO.NET" height="80" />
-  </a>
-</p>
-
----
-
-## 🙏 特别鸣谢
-
-<p align="center">
-  <a href="https://www.jetbrains.com/?from=new-api" target="_blank">
-    <img src="https://resources.jetbrains.com/storage/products/company/brand/logos/jb_beam.png" alt="JetBrains Logo" width="120" />
-  </a>
-</p>
-
-<p align="center">
-  <strong>感谢 <a href="https://www.jetbrains.com/?from=new-api">JetBrains</a> 为本项目提供免费的开源开发许可证</strong>
-</p>
-
----
-
-<a id="capabilities"></a>
-
-## 核心能力
-
-| 方向 | 可以做什么 |
-| --- | --- |
-| 模型接入 | 支持 OpenAI Chat Completions、Responses、Anthropic Messages 和 Gemini 协议，以及上游支持的流式输出、工具调用、推理与多模态输入 |
-| 渠道调度 | 配置模型映射、渠道优先级与权重、失败重试、渠道亲和性和多密钥管理 |
-| 用量与成本 | 管理额度、订阅套餐、用量日志、缓存计费，以及基于表达式的阶梯定价 |
-| 访问控制 | 管理用户、分组、细粒度权限和 API Key 限制；支持 OAuth/OIDC、通行密钥、两步验证与登录会话管理 |
-| 异步任务 | 通过 JavaScript 插件扩展图片、视频等任务 API，统一查询任务状态和获取产物 |
-| Web 控制台 | 配置渠道与模型、查看用量和审计日志、在 Playground 中调试模型；支持简体中文、繁体中文、英语、法语、日语、俄语和越南语 |
-
-### 协议与接口
-
-| 接口类型 | 常用入口 |
-| --- | --- |
-| OpenAI Chat / Responses | `POST /v1/chat/completions`、`POST /v1/responses` |
+| OpenAI Chat / Responses | `POST /v1/chat/completions`, `POST /v1/responses` |
 | Anthropic Messages | `POST /v1/messages` |
-| Gemini | `POST /v1beta/models/{model}:generateContent`、`POST /v1beta/models/{model}:streamGenerateContent` |
-| Realtime / Responses WebSocket | `GET /v1/realtime`、`GET /v1/responses`（WebSocket 升级） |
-| 图片 / 音频 | `/v1/images/generations`、`/v1/images/edits`、`/v1/audio/speech`、`/v1/audio/transcriptions`、`/v1/audio/translations` |
-| 向量 / 重排 | `POST /v1/embeddings`、`POST /v1/rerank` |
-| 任务插件 | `POST /v1/tasks/{pluginKey}`、`GET /v1/tasks/{taskId}`，以及各插件声明的协议路由 |
+| Google Gemini | `POST /v1beta/models/{model}:generateContent`, `:streamGenerateContent` |
+| Realtime / Responses WebSocket | `GET /v1/realtime`, `GET /v1/responses` |
+| 图像 / 语音 / 向量 | `/v1/images/*`, `/v1/audio/*`, `/v1/embeddings`, `/v1/rerank` |
+| 企业坐席管理 API | `GET/POST/PUT/DELETE /api/enterprise/seats`, `POST /api/enterprise/subscription/scale` |
+| 海外账单与自动续费 API | `POST /api/topup/stripe/portal`, `GET/PUT /api/user/auto_recharge` |
+| 平台营收与可观测性 API | `GET /api/admin/revenue/dashboard`, `/api/admin/revenue/export`, `/api/admin/channels/sla`, `GET /api/metrics` |
 
-[RelayKit](./relaykit/README.md) 提供上述四种文本协议之间的请求、响应和流式转换。实际可用能力取决于渠道、上游模型和转换路径；协议特有的工具与字段可能无法完整映射。WebSocket 同样需要上游与渠道配置支持。
+---
 
-本 README 描述当前源码的能力，部署时请同时查看所选版本的发布说明。
+<a id="企业团队模式-b使用流程"></a>
 
-<a id="quick-start"></a>
+## 企业团队（Mode B）开通流程
 
-## 快速开始
+1. **平台管理员配置企业套餐**：进入 **管理员 → 订阅**（`/subscriptions`），新建套餐并勾选「企业按坐席订阅（Mode B）」，填写 Stripe 周期计费 Price ID、最小/最大席位数与单席额度。
+2. **企业管理员购买订阅**：登录企业主账号，进入 **个人 → 钱包**（`/wallet`），选择目标席位数并完成 Stripe 支付。
+3. **分配与管理团队坐席**：进入 **个人 → 团队坐席**（`/team-seats`）：
+   - 创建团队成员坐席账号（可选配置单席周期消费上限）；
+   - 一键启停或移除坐席；
+   - 在线调整购买席位数，实时触发 Stripe 差价折算并同步扩容团队共享额度池。
+4. **坐席成员使用**：成员登录各自坐席账号，在共享池内生成 API Key 调用大模型（钱包、团队与管理菜单自动隐藏）。
 
-### 使用 Docker 本地体验
+---
 
-以下命令使用 SQLite 启动单实例，仅监听本机端口：
+<a id="快速部署"></a>
 
-```bash
-mkdir -p data
-docker run --name new-api -d --restart unless-stopped \
-  -p 127.0.0.1:3000:3000 \
-  -e TZ=Asia/Shanghai \
-  -v "$(pwd)/data:/data" \
-  calciumion/new-api:latest
-```
+## 快速部署
 
-打开 [http://localhost:3000](http://localhost:3000)，按初始化向导创建管理员账号。SQLite 数据库存放在挂载的 `data` 目录中，更换容器后仍会保留。
-
-### 发起第一次请求
-
-1. 新建渠道，填写上游 API Key、可用模型和所属分组，执行渠道测试。
-2. 配置模型价格，确保调用用户有可用额度或有效订阅。
-3. 在控制台创建 API Key，确保它能访问对应分组和模型。
-4. 对于 OpenAI 兼容客户端，将 Base URL 设为 `http://localhost:3000/v1`，密钥使用 **New API 签发的 Key**。
-
-在终端中将 `NEW_API_KEY` 环境变量设为该密钥，查询它可以访问的模型：
+### Docker Compose（推荐：Stander XAI + PostgreSQL + Redis）
 
 ```bash
-curl --fail-with-body http://localhost:3000/v1/models \
-  -H "Authorization: Bearer ${NEW_API_KEY}"
+git clone https://github.com/lifeye-sh/StanderXAI.git
+cd StanderXAI
 ```
 
-然后调用 Responses，将 `your-enabled-model` 替换为已启用且支持该接口的模型名称：
-
-```bash
-curl --fail-with-body http://localhost:3000/v1/responses \
-  -H "Authorization: Bearer ${NEW_API_KEY}" \
-  -H "Content-Type: application/json" \
-  -d '{"model":"your-enabled-model","input":"Hello!"}'
-```
-
-<a id="deployment"></a>
-
-## 部署与运维
-
-### Docker Compose
-
-仓库的 [Compose 配置](./docker-compose.yml) 默认启动 **New API + PostgreSQL + Redis**，并提供 MySQL 和独立 ClickHouse 日志库的配置示例。
-
-```bash
-git clone https://github.com/QuantumNous/new-api.git
-cd new-api
-```
-
-启动前编辑 `docker-compose.yml`：同时替换数据库、Redis 服务及对应连接串中的示例密码，并设置固定的随机 `SESSION_SECRET`（可用 `openssl rand -hex 32` 生成）。通过 HTTPS 访问控制台时，设置 `SESSION_COOKIE_SECURE=true`，并在 `SESSION_COOKIE_TRUSTED_URL` 中填写控制台对外的精确 HTTPS Origin。
+先编辑 `docker-compose.yml` 修改数据库与 Redis 密码，设置持久化随机 `SESSION_SECRET` 与 `CHANNEL_KEY_SECRET`，随后启动：
 
 ```bash
 docker compose up -d
 docker compose logs -f new-api
 ```
 
-### 存储与配置
+浏览器打开 `http://localhost:3000` 完成 `/setup` 初始化向导创建超级管理员账号。
 
-| 组件 | 可选方案 |
-| --- | --- |
-| 主数据库 | SQLite、MySQL ≥ 5.7.8、PostgreSQL ≥ 9.6 |
-| 独立日志库 | 通过 `LOG_SQL_DSN` 配置，额外支持 ClickHouse |
-| 缓存 | 可选 Redis 与内存缓存；多节点需要共享限流额度时使用共享 Redis |
-| 容器平台 | Linux amd64 / arm64 |
+### 本地源码开发
 
-| 环境变量 | 用途 |
-| --- | --- |
-| `SQL_DSN` | 主数据库连接串；未设置时使用 SQLite |
-| `LOG_SQL_DSN` | 可选的独立日志数据库连接串 |
-| `REDIS_CONN_STRING` | Redis 连接串 |
-| `SESSION_SECRET` | 持久保存的鉴权密钥，所有节点必须一致 |
-| `CRYPTO_SECRET` | 默认使用 `SESSION_SECRET`；共享 Redis 的节点必须使用相同的有效值 |
-| `SESSION_COOKIE_SECURE` | HTTPS 控制台设为 `true`，启用 Secure 刷新 Cookie 和严格的刷新／退出来源校验 |
-| `SESSION_COOKIE_TRUSTED_URL` | Secure 模式必填：以逗号分隔的精确 HTTPS Origin，不含路径或通配符；本地 HTTP 模式不设置 |
-| `TRUSTED_PROXIES` | 可信反向代理 IP/CIDR，或 `none`；按实际网络显式配置 |
-
-完整配置见[环境变量示例](./.env.example)、[环境变量文档](https://docs.newapi.ai/zh/docs/installation/config-maintenance/environment-variables)和[鉴权与登录会话说明](./docs/authentication.md)。容器变量应通过 Compose 的 `environment` 或 `env_file` 注入；只复制 `.env.example` 不会自动将变量传入容器。
-
-正式部署时使用 HTTPS，并配置反向代理支持流式响应与 WebSocket 升级。持久化并备份数据库和挂载数据。多节点必须共用主数据库和鉴权密钥；独立 Redis 或内存限流器会按节点分别计数。不同拓扑下的会话传播行为见鉴权文档。
-
-从[发布页](https://github.com/QuantumNous/new-api/releases)选择明确的镜像版本，阅读升级说明并先备份再升级。`latest` 会随发布构建变化；已有实例应按实际版本评估迁移与兼容性。
-
-<a id="development"></a>
-
-## 开发与扩展
-
-后端使用 Go 和 Gin；控制台使用 React 19、TypeScript、Rsbuild、TanStack 与 Tailwind CSS 4。前端依赖和脚本使用 Bun；Go 语言基线见 [go.mod](./go.mod)，容器构建工具链见 [Dockerfile](./Dockerfile)。
-
-后端会嵌入 `web/dist`，首次启动前先构建前端：
+后端采用 **Go + Gin**（内嵌编译后的 `web/dist`），前端采用 **React 19 + TypeScript + Rsbuild + TanStack + Tailwind CSS 4**（推荐使用 Bun）：
 
 ```bash
-# 仓库根目录
+# 1. 构建前端静态资源
 cd web
 bun install --frozen-lockfile
 bun run build
+
+# 2. 回到仓库根目录启动 Go 服务
 cd ..
 go run .
 ```
 
-在另一个终端启动前端开发服务器：
+前端热更新开发模式（自动代理 API 到 `3000` 端口）：
 
 ```bash
 cd web
 bun run dev -- --port 5173
 ```
 
-访问 [http://localhost:5173](http://localhost:5173)，开发服务器会将 API 请求代理到 3000 端口的后端。需要容器化开发后端时，参阅 [docker-compose.dev.yml](./docker-compose.dev.yml) 和 [makefile](./makefile) 中的 `make dev`。
+---
 
-| 目录 | 职责 |
+<a id="关键环境变量"></a>
+
+## 关键环境变量
+
+| 变量名 | 说明 |
 | --- | --- |
-| `router/`、`middleware/`、`controller/` | HTTP 路由、访问校验与 API 处理 |
-| `relay/` | 上游适配与请求调度 |
-| `service/`、`model/` | 业务逻辑与持久化 |
-| [relaykit/](./relaykit/README.md) | 可独立构建的协议 DTO 与转换 Go 模块 |
-| [plugins/tasks/](./plugins/tasks/) | JavaScript 任务插件；编写方式与宿主边界见 [Task Plugin API v1](./pluginkit/v1.md) |
-| `web/` | Web 控制台，参阅[前端开发约定](./web/AGENTS.md) |
-| [electron/](./electron/README.md) | 桌面封装与打包 |
+| `SQL_DSN` | 主业务数据库连接串（支持 PostgreSQL / MySQL，未配置默认使用 SQLite） |
+| `LOG_SQL_DSN` | 独立日志数据库连接串（支持挂载 ClickHouse 存储海量日志） |
+| `REDIS_CONN_STRING` | Redis 连接串（多节点共享限流与缓存必填） |
+| `SESSION_SECRET` | 会话签名密钥（多节点需保持一致） |
+| `CHANNEL_KEY_SECRET` | 上游渠道密钥 AES-256-GCM 静态加密主密钥（`enc:v1:`） |
+| `PROMETHEUS_METRICS_ENABLED` | 设为 `true` 开启 `GET /api/metrics` Prometheus 指标暴露 |
+| `SESSION_COOKIE_SECURE` | HTTPS 生产环境设为 `true` |
+| `SESSION_COOKIE_TRUSTED_URL` | `SESSION_COOKIE_SECURE=true` 时的受信任 HTTPS 来源列表 |
 
-贡献前请阅读 [AGENTS.md](./AGENTS.md)。按改动范围执行检查：Go 模块使用 `make test`；前端在 `web/` 下运行 `bun check -b`、`bun run lint`、`bun run test` 和 `bun run build`。修改 RelayKit 后还必须在 `relaykit/` 下执行 `GOWORK=off go build ./...`。
-
-<a id="documentation"></a>
-
-## 文档与社区
-
-| 资源 | 入口 |
-| --- | --- |
-| 官方文档 | [使用指南](https://docs.newapi.ai/zh/docs) · [安装部署](https://docs.newapi.ai/zh/docs/installation) · [API 参考](https://docs.newapi.ai/zh/docs/api) |
-| 项目导读 | [DeepWiki](https://deepwiki.com/QuantumNous/new-api) |
-| 使用问题与交流 | [常见问题](https://docs.newapi.ai/zh/docs/support/faq) · [社区渠道](https://docs.newapi.ai/zh/docs/support/community-interaction) |
-| 缺陷与功能建议 | [GitHub Issues](https://github.com/QuantumNous/new-api/issues) |
-| 安全漏洞 | 按[安全政策](./.github/SECURITY.md)进行私下报告 |
-
-反馈问题时请附上版本、部署方式、复现步骤及脱敏日志。欢迎贡献文档、翻译、渠道适配和有针对性的回归测试。
+Stripe 密钥、Webhook Secret、Customer Portal 以及 Google OAuth Client ID/Secret 可直接在后台 **系统设置** 中配置。
 
 ---
 
-## 🔗 相关项目
+<a id="开源协议与声明"></a>
 
-### 上游项目
+## 开源协议与声明
 
-| 项目 | 说明 |
-|------|------|
-| [One API](https://github.com/songquanpeng/one-api) | 原版项目基础 |
-| [Midjourney-Proxy](https://github.com/novicezk/midjourney-proxy) | Midjourney 接口支持 |
+本项目遵循 [GNU Affero General Public License v3.0 (AGPLv3)](./LICENSE) 开源协议。
 
-### 配套工具
+**Stander XAI** 基于 [QuantumNous/new-api](https://github.com/QuantumNous/new-api) 二次开发（原项目基于 MIT 协议的 [One API](https://github.com/songquanpeng/one-api)）。
 
-| 项目 | 说明 |
-|------|------|
-| [new-api-key-tool](https://github.com/Calcium-Ion/new-api-key-tool) | Key 额度查询工具 |
-| [new-api-horizon](https://github.com/Calcium-Ion/new-api-horizon) | New API 高性能优化版 |
+依据 AGPLv3 第 7 条附加条款，修改版本需在法律声明与界面显著位置保留作者署名声明 `Frontend design and development by New API contributors.` 及指向原项目的可见链接：<https://github.com/QuantumNous/new-api>。
 
----
-
-## 📜 许可证
-
-本项目采用 [GNU Affero 通用公共许可证 v3.0 (AGPLv3)](./LICENSE) 授权。
-
-根据 AGPLv3 第 7 条，本项目还适用[附加条款](./NOTICE)。修改版本必须在适当法律声明及界面中显著的关于、法律、页脚或署名位置保留作者署名 `Frontend design and development by New API contributors.`，并保留指向原项目 <https://github.com/QuantumNous/new-api> 的可见链接。
-
-本项目为开源项目，在 [One API](https://github.com/songquanpeng/one-api)（MIT 许可证）的基础上进行二次开发。
-
-如果您所在的组织政策不允许使用 AGPLv3 许可的软件，或您希望规避 AGPLv3 的开源义务，请发送邮件至：[support@quantumnous.com](mailto:support@quantumnous.com)
-
-署名及依赖声明见 [NOTICE](./NOTICE) 和[第三方许可证](./THIRD-PARTY-LICENSES.md)。
-
----
-
-## 🌟 Star History
-
-<div align="center">
-
-[![Star History Chart](https://api.star-history.com/svg?repos=Calcium-Ion/new-api&type=Date)](https://star-history.com/#Calcium-Ion/new-api&Date)
-
-</div>
-
----
-
-<div align="center">
-
-### 💖 感谢使用 New API
-
-如果这个项目对你有帮助，欢迎给我们一个 ⭐️ Star！
-
-**[官方文档](https://docs.newapi.ai/zh/docs)** • **[问题反馈](https://github.com/Calcium-Ion/new-api/issues)** • **[最新发布](https://github.com/Calcium-Ion/new-api/releases)**
-
-<sub>Built with ❤️ by QuantumNous</sub>
-
-</div>
+完整第三方依赖与署名声明见 [NOTICE](./NOTICE) 与 [THIRD-PARTY-LICENSES.md](./THIRD-PARTY-LICENSES.md)。
