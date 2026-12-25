@@ -31,7 +31,7 @@ export function HowItWorks() {
       desc: t(
         'Add your API keys, set up channels and configure access permissions'
       ),
-      snippet: 'sk-stander-•••••••• · RPM/TPM Ready',
+      snippet: 'sk-stander-xai-•••••••• · RPM/TPM Ready',
       icon: <KeyRound className='text-primary size-5' strokeWidth={1.75} />,
     },
     {
@@ -40,7 +40,7 @@ export function HowItWorks() {
       desc: t(
         'Connect through OpenAI, Claude, Gemini, and other compatible API routes'
       ),
-      snippet: 'baseURL: "https://api.stander.ai/v1"',
+      snippet: 'baseURL: "https://api.standerxai.com/v1"',
       icon: <Zap className='text-warning size-5' strokeWidth={1.75} />,
     },
     {

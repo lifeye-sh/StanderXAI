@@ -300,7 +300,7 @@ export function Hero(props: HeroProps) {
             {/* Bottom Protocol Status Footer */}
             <div className='mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-1 pt-2.5 font-mono text-[10px] text-blue-200/70'>
               <span>AUTO FAILOVER · PROMPT CACHE · RPM/TPM GUARD</span>
-              <span className='text-amber-300/90'>STANDER ROUTER v2</span>
+              <span className='text-amber-300/90'>STANDER XAI ROUTER v2</span>
             </div>
           </div>
         </div>

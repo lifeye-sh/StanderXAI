@@ -160,7 +160,7 @@ export function Footer(props: FooterProps) {
   } = useSystemConfig()
 
   const displayLogo = systemLogo || props.logo || '/stander-mark.png'
-  const displayName = systemName || props.name || 'New API'
+  const displayName = systemName || props.name || 'Stander XAI'
   const isDemoSiteMode = Boolean(demoSiteEnabled)
   const currentYear = new Date().getFullYear()
 
