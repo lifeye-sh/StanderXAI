@@ -21,36 +21,29 @@ import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 
 import { convertDetectedLanguage } from './languages'
-import en from './locales/en.json'
-import fr from './locales/fr.json'
-import ja from './locales/ja.json'
-import ru from './locales/ru.json'
-import vi from './locales/vi.json'
-import zhTW from './locales/zh-TW.json'
-import zhCN from './locales/zh.json'
+import {
+  createLazyLocaleBackend,
+  resolveLocaleLoaderKey,
+  SUPPORTED_LANGUAGES,
+} from './loaders'
 
-export const resources = {
-  en,
-  zhCN,
-  fr,
-  ru,
-  ja,
-  vi,
-  zhTW,
-} as const
-
-i18n
+export const i18nReady = i18n
+  .use(createLazyLocaleBackend())
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    resources,
-    fallbackLng: 'en',
-    supportedLngs: ['en', 'zhCN', 'fr', 'ru', 'ja', 'vi', 'zhTW'],
+    // Every locale file has 100% key coverage synced from en.json, so only
+    // fall back to `en` when the detected language is not one of the 7 locales.
+    fallbackLng: (code) => (resolveLocaleLoaderKey(code) ? [] : ['en']),
+    supportedLngs: SUPPORTED_LANGUAGES,
     load: 'currentOnly',
     nsSeparator: false, // Allow literal colons in keys (e.g., URLs, labels)
     debug: import.meta.env.DEV,
     interpolation: {
       escapeValue: false, // not needed for react as it escapes by default
+    },
+    react: {
+      useSuspense: false,
     },
     detection: {
       order: ['localStorage', 'navigator'],

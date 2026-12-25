@@ -18,12 +18,13 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { describe, expect, test } from 'vitest'
 
-import { resources } from '../config'
+import { LOCALE_LOADERS } from '../loaders'
 
 describe('common usage log table headers', () => {
-  test.each(Object.entries(resources))(
+  test.each(Object.entries(LOCALE_LOADERS))(
     '%s gives the Time and Timing columns different headers',
-    (_, locale) => {
+    async (_, loadLocale) => {
+      const { default: locale } = await loadLocale()
       expect(locale.translation.Timing).not.toBe(locale.translation.Time)
     }
   )

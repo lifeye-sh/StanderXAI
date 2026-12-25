@@ -74,7 +74,11 @@ func ServeFrontendFiles(frontendFS static.ServeFileSystem) gin.HandlerFunc {
 				return
 			}
 			var compressed bytes.Buffer
-			writer := gzip.NewWriter(&compressed)
+			writer, err := gzip.NewWriterLevel(&compressed, gzip.BestCompression)
+			if err != nil {
+				file.err = err
+				return
+			}
 			if _, err := writer.Write(raw); err != nil {
 				file.err = err
 				return
