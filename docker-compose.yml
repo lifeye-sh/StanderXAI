@@ -8,18 +8,20 @@
 #   - caddy        (Optional HTTPS reverse proxy: `--profile https`)
 #   - prometheus   (Optional metrics scraper:     `--profile monitoring`)
 #
-# Quick Start on Linux:
+# Quick Start on Linux (auto-resolves port & container name conflicts):
 #   bash deploy/linux-deploy.sh
-#   # Or with automatic HTTPS + Prometheus:
+#   bash deploy/linux-deploy.sh --port 8080 --monitoring
 #   bash deploy/linux-deploy.sh --domain api.yourdomain.com --monitoring
+
+name: ${COMPOSE_PROJECT_NAME:-stander-xai}
 
 services:
   stander-xai:
     build:
       context: .
       dockerfile: Dockerfile
-    image: stander-xai:latest
-    container_name: stander-xai
+    image: ${APP_IMAGE:-stander-xai:latest}
+    container_name: ${COMPOSE_PROJECT_NAME:-stander-xai}-app
     restart: always
     command: --log-dir /app/logs
     ports:
@@ -61,7 +63,7 @@ services:
 
   postgres:
     image: postgres:15-alpine
-    container_name: stander-postgres
+    container_name: ${COMPOSE_PROJECT_NAME:-stander-xai}-postgres
     restart: always
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-root}
@@ -80,7 +82,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: stander-redis
+    container_name: ${COMPOSE_PROJECT_NAME:-stander-xai}-redis
     restart: always
     command:
       - redis-server
@@ -102,7 +104,7 @@ services:
 
   clickhouse:
     image: clickhouse/clickhouse-server:24.8-alpine
-    container_name: stander-clickhouse
+    container_name: ${COMPOSE_PROJECT_NAME:-stander-xai}-clickhouse
     restart: always
     environment:
       CLICKHOUSE_DB: ${CLICKHOUSE_DB:-stander_xai_logs}
@@ -127,7 +129,7 @@ services:
 
   caddy:
     image: caddy:2-alpine
-    container_name: stander-caddy
+    container_name: ${COMPOSE_PROJECT_NAME:-stander-xai}-caddy
     restart: always
     profiles:
       - https
@@ -149,7 +151,7 @@ services:
 
   prometheus:
     image: prom/prometheus:latest
-    container_name: stander-prometheus
+    container_name: ${COMPOSE_PROJECT_NAME:-stander-xai}-prometheus
     restart: always
     profiles:
       - monitoring
