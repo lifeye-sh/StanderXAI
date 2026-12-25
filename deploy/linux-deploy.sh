@@ -472,10 +472,10 @@ if [[ "${ENABLE_MONITORING}" == "true" ]]; then
 fi
 
 info "[5/6] Building & starting ${RESOLVED_PROJECT} (App:${RESOLVED_APP_PORT} + PostgreSQL + Redis + ClickHouse)..."
-if ! ${DOCKER} compose "${PROFILES[@]}" up -d --build --remove-orphans; then
+if ! ${DOCKER} compose ${PROFILES[@]+"${PROFILES[@]}"} up -d --build --remove-orphans; then
   err "docker compose up failed. Dumping service status & recent logs:"
-  ${DOCKER} compose "${PROFILES[@]}" ps || true
-  ${DOCKER} compose "${PROFILES[@]}" logs --tail=40 || true
+  ${DOCKER} compose ${PROFILES[@]+"${PROFILES[@]}"} ps || true
+  ${DOCKER} compose ${PROFILES[@]+"${PROFILES[@]}"} logs --tail=40 || true
   exit 1
 fi
 
@@ -492,15 +492,15 @@ done
 
 if [[ "${HEALTHY}" != "true" ]]; then
   err "Stander XAI did not become healthy within 135s. Diagnostic snapshot:"
-  ${DOCKER} compose "${PROFILES[@]}" ps || true
-  ${DOCKER} compose "${PROFILES[@]}" logs --tail=60 stander-xai || true
+  ${DOCKER} compose ${PROFILES[@]+"${PROFILES[@]}"} ps || true
+  ${DOCKER} compose ${PROFILES[@]+"${PROFILES[@]}"} logs --tail=60 stander-xai || true
   exit 1
 fi
 
 echo ""
 echo "============================================================"
 ok "Stander XAI full stack is UP and HEALTHY!"
-${DOCKER} compose "${PROFILES[@]}" ps
+${DOCKER} compose ${PROFILES[@]+"${PROFILES[@]}"} ps
 echo "------------------------------------------------------------"
 echo " Project Name : ${RESOLVED_PROJECT}"
 if [[ -n "${DOMAIN}" ]]; then
