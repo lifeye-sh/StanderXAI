@@ -319,10 +319,15 @@ is_port_busy_foreign() {
 
 find_free_port() {
   local start_port="$1"
+  local avoid_csv="${2:-}"
   local port="${start_port}"
   local attempts=0
   while [[ "${attempts}" -lt 200 ]]; do
-    if ! is_port_busy_foreign "${port}"; then
+    local excluded=false
+    if [[ -n "${avoid_csv}" ]] && echo ",${avoid_csv}," | grep -Fq ",${port},"; then
+      excluded=true
+    fi
+    if [[ "${excluded}" == "false" ]] && ! is_port_busy_foreign "${port}"; then
       echo "${port}"
       return 0
     fi
@@ -347,18 +352,60 @@ ok "Using Compose project prefix: ${RESOLVED_PROJECT}"
 # ── Step 3: Resolve Port Conflicts Automatically ──────────────────────────
 info "[3/6] Checking for host & Docker port conflicts..."
 
-DESIRED_APP_PORT="${CLI_APP_PORT:-$(read_env APP_PORT 3000)}"
-RESOLVED_APP_PORT="$(find_free_port "${DESIRED_APP_PORT}")"
-if [[ "${RESOLVED_APP_PORT}" != "${DESIRED_APP_PORT}" ]]; then
-  warn "Port ${DESIRED_APP_PORT} is already in use -> auto-switched Stander XAI port to ${RESOLVED_APP_PORT}"
-else
-  ok "Stander XAI port ${RESOLVED_APP_PORT} is available"
+DESIRED_HTTP_PORT="${CLI_HTTP_PORT:-$(read_env HTTP_PORT 80)}"
+DESIRED_HTTPS_PORT="${CLI_HTTPS_PORT:-$(read_env HTTPS_PORT 443)}"
+RESOLVED_HTTP_PORT="${DESIRED_HTTP_PORT}"
+RESOLVED_HTTPS_PORT="${DESIRED_HTTPS_PORT}"
+CADDYFILE_REL="./deploy/Caddyfile"
+RESERVED_PORTS=""
+
+if [[ -n "${DOMAIN}" ]]; then
+  if [[ "${DESIRED_HTTP_PORT}" == "80" && "${DESIRED_HTTPS_PORT}" == "443" ]]; then
+    # Standard 80/443: skip built-in Caddy only if an external Nginx/Apache already holds 80 or 443
+    if is_port_busy_foreign "80" || is_port_busy_foreign "443"; then
+      warn "Standard port 80 or 443 is occupied by an existing host reverse proxy (e.g. Nginx/Apache)."
+      warn "Skipping built-in Caddy; Stander XAI will bind on 127.0.0.1 for your existing reverse proxy."
+      SKIP_CADDY_DUE_TO_CONFLICT=true
+    else
+      ok "Standard HTTPS ports 80/443 are available for Caddy (auto Let's Encrypt SSL)"
+      RESERVED_PORTS="80,443"
+    fi
+  else
+    # Custom non-80/443 Caddy ports: auto-shift if busy and use custom-ports Caddyfile (no broken ACME redirect to 443)
+    CADDYFILE_REL="./deploy/Caddyfile.custom-ports"
+    RESOLVED_HTTP_PORT="$(find_free_port "${DESIRED_HTTP_PORT}" "")"
+    if [[ "${RESOLVED_HTTP_PORT}" != "${DESIRED_HTTP_PORT}" ]]; then
+      warn "HTTP port ${DESIRED_HTTP_PORT} is already in use -> auto-switched Caddy HTTP port to ${RESOLVED_HTTP_PORT}"
+    fi
+    RESOLVED_HTTPS_PORT="$(find_free_port "${DESIRED_HTTPS_PORT}" "${RESOLVED_HTTP_PORT}")"
+    if [[ "${RESOLVED_HTTPS_PORT}" != "${DESIRED_HTTPS_PORT}" ]]; then
+      warn "HTTPS port ${DESIRED_HTTPS_PORT} is already in use -> auto-switched Caddy HTTPS port to ${RESOLVED_HTTPS_PORT}"
+    fi
+    ok "Caddy custom ports ready: HTTP=${RESOLVED_HTTP_PORT}, HTTPS=${RESOLVED_HTTPS_PORT}"
+    warn "Note: Non-80/443 ports cannot use Let's Encrypt HTTP-01 directly; Caddy will serve HTTP on :${RESOLVED_HTTP_PORT} and internal-TLS HTTPS on :${RESOLVED_HTTPS_PORT}."
+    RESERVED_PORTS="${RESOLVED_HTTP_PORT},${RESOLVED_HTTPS_PORT}"
+  fi
 fi
+
+# Resolve internal/direct Stander XAI app port (always distinct from Caddy HTTP/HTTPS ports)
+DESIRED_APP_PORT="${CLI_APP_PORT:-$(read_env APP_PORT 3000)}"
+if [[ -n "${DOMAIN}" && "${SKIP_CADDY_DUE_TO_CONFLICT}" == "false" ]]; then
+  if [[ -z "${CLI_APP_PORT}" ]] && echo ",${RESERVED_PORTS}," | grep -Fq ",${DESIRED_APP_PORT},"; then
+    DESIRED_APP_PORT="3000"
+  fi
+fi
+RESOLVED_APP_PORT="$(find_free_port "${DESIRED_APP_PORT}" "${RESERVED_PORTS}")"
+if [[ "${RESOLVED_APP_PORT}" != "${DESIRED_APP_PORT}" ]]; then
+  warn "Port ${DESIRED_APP_PORT} is busy or reserved for Caddy -> auto-switched Stander XAI backend port to ${RESOLVED_APP_PORT}"
+else
+  ok "Stander XAI backend port ${RESOLVED_APP_PORT} is available"
+fi
+RESERVED_PORTS="${RESERVED_PORTS:+${RESERVED_PORTS},}${RESOLVED_APP_PORT}"
 
 DESIRED_PROM_PORT="${CLI_PROM_PORT:-$(read_env PROMETHEUS_PORT 9090)}"
 RESOLVED_PROM_PORT="${DESIRED_PROM_PORT}"
 if [[ "${ENABLE_MONITORING}" == "true" ]]; then
-  RESOLVED_PROM_PORT="$(find_free_port "${DESIRED_PROM_PORT}")"
+  RESOLVED_PROM_PORT="$(find_free_port "${DESIRED_PROM_PORT}" "${RESERVED_PORTS}")"
   if [[ "${RESOLVED_PROM_PORT}" != "${DESIRED_PROM_PORT}" ]]; then
     warn "Port ${DESIRED_PROM_PORT} is already in use -> auto-switched Prometheus port to ${RESOLVED_PROM_PORT}"
   else
@@ -366,23 +413,21 @@ if [[ "${ENABLE_MONITORING}" == "true" ]]; then
   fi
 fi
 
-DESIRED_HTTP_PORT="${CLI_HTTP_PORT:-$(read_env HTTP_PORT 80)}"
-DESIRED_HTTPS_PORT="${CLI_HTTPS_PORT:-$(read_env HTTPS_PORT 443)}"
-RESOLVED_HTTP_PORT="${DESIRED_HTTP_PORT}"
-RESOLVED_HTTPS_PORT="${DESIRED_HTTPS_PORT}"
-
+# ── Step 4: Prepare / Update .env Safely ──────────────────────────────────
+info "[4/6] Writing .env configuration..."
+USE_SECURE_COOKIE="false"
+TRUSTED_URL=""
 if [[ -n "${DOMAIN}" ]]; then
-  if is_port_busy_foreign "${DESIRED_HTTP_PORT}" || is_port_busy_foreign "${DESIRED_HTTPS_PORT}"; then
-    warn "Port ${DESIRED_HTTP_PORT} or ${DESIRED_HTTPS_PORT} is already occupied (likely by an existing Nginx/Apache/Caddy)."
-    warn "Skipping built-in Caddy container to avoid port conflict; Stander XAI will bind on 127.0.0.1:${RESOLVED_APP_PORT} for your existing reverse proxy."
-    SKIP_CADDY_DUE_TO_CONFLICT=true
+  if [[ "${RESOLVED_HTTP_PORT}" == "80" && "${RESOLVED_HTTPS_PORT}" == "443" ]]; then
+    USE_SECURE_COOKIE="true"
+    TRUSTED_URL="https://${DOMAIN}"
   else
-    ok "HTTPS ports ${RESOLVED_HTTP_PORT}/${RESOLVED_HTTPS_PORT} are available for Caddy"
+    # Custom HTTP port access requires Secure cookie=false so http://domain:port login works
+    USE_SECURE_COOKIE="false"
+    TRUSTED_URL=""
   fi
 fi
 
-# ── Step 4: Prepare / Update .env Safely ──────────────────────────────────
-info "[4/6] Writing .env configuration..."
 if [[ ! -f .env ]]; then
   PG_PASS="$(gen_secret)"
   REDIS_PASS="$(gen_secret)"
@@ -391,17 +436,9 @@ if [[ ! -f .env ]]; then
   CH_KEY_SECRET="$(gen_secret)"
 
   BIND_HOST="0.0.0.0"
-  COOKIE_SECURE="false"
-  TRUSTED_URL=""
   SITE_DOM=":80"
-
   if [[ -n "${DOMAIN}" ]]; then
     BIND_HOST="127.0.0.1"
-    COOKIE_SECURE="true"
-    TRUSTED_URL="https://${DOMAIN}"
-    if [[ "${RESOLVED_HTTPS_PORT}" != "443" && "${SKIP_CADDY_DUE_TO_CONFLICT}" == "false" ]]; then
-      TRUSTED_URL="https://${DOMAIN}:${RESOLVED_HTTPS_PORT}"
-    fi
     SITE_DOM="${DOMAIN}"
   fi
 
@@ -412,6 +449,7 @@ APP_BIND_HOST=${BIND_HOST}
 APP_PORT=${RESOLVED_APP_PORT}
 HTTP_PORT=${RESOLVED_HTTP_PORT}
 HTTPS_PORT=${RESOLVED_HTTPS_PORT}
+CADDYFILE_PATH=${CADDYFILE_REL}
 PROMETHEUS_BIND_HOST=127.0.0.1
 PROMETHEUS_PORT=${RESOLVED_PROM_PORT}
 TZ=UTC
@@ -435,7 +473,7 @@ PROMETHEUS_METRICS_ENABLED=true
 STREAMING_TIMEOUT=300
 
 SITE_DOMAIN=${SITE_DOM}
-SESSION_COOKIE_SECURE=${COOKIE_SECURE}
+SESSION_COOKIE_SECURE=${USE_SECURE_COOKIE}
 SESSION_COOKIE_TRUSTED_URL=${TRUSTED_URL}
 TRUSTED_PROXIES=
 EOF
@@ -449,16 +487,17 @@ else
   upsert_env "APP_PORT" "${RESOLVED_APP_PORT}"
   upsert_env "HTTP_PORT" "${RESOLVED_HTTP_PORT}"
   upsert_env "HTTPS_PORT" "${RESOLVED_HTTPS_PORT}"
+  upsert_env "CADDYFILE_PATH" "${CADDYFILE_REL}"
   upsert_env "PROMETHEUS_PORT" "${RESOLVED_PROM_PORT}"
   if [[ -n "${DOMAIN}" ]]; then
     upsert_env "SITE_DOMAIN" "${DOMAIN}"
     upsert_env "APP_BIND_HOST" "127.0.0.1"
-    upsert_env "SESSION_COOKIE_SECURE" "true"
-    if [[ "${RESOLVED_HTTPS_PORT}" != "443" && "${SKIP_CADDY_DUE_TO_CONFLICT}" == "false" ]]; then
-      upsert_env "SESSION_COOKIE_TRUSTED_URL" "https://${DOMAIN}:${RESOLVED_HTTPS_PORT}"
-    else
-      upsert_env "SESSION_COOKIE_TRUSTED_URL" "https://${DOMAIN}"
-    fi
+    upsert_env "SESSION_COOKIE_SECURE" "${USE_SECURE_COOKIE}"
+    upsert_env "SESSION_COOKIE_TRUSTED_URL" "${TRUSTED_URL}"
+  else
+    upsert_env "APP_BIND_HOST" "0.0.0.0"
+    upsert_env "SESSION_COOKIE_SECURE" "false"
+    upsert_env "SESSION_COOKIE_TRUSTED_URL" ""
   fi
 fi
 
@@ -507,8 +546,10 @@ if [[ -n "${DOMAIN}" ]]; then
   if [[ "${SKIP_CADDY_DUE_TO_CONFLICT}" == "true" ]]; then
     echo " Local App    : http://127.0.0.1:${RESOLVED_APP_PORT}"
     echo " Public URL   : https://${DOMAIN} (point your existing reverse proxy to 127.0.0.1:${RESOLVED_APP_PORT})"
-  elif [[ "${RESOLVED_HTTPS_PORT}" != "443" ]]; then
-    echo " Console URL  : https://${DOMAIN}:${RESOLVED_HTTPS_PORT}"
+  elif [[ "${RESOLVED_HTTP_PORT}" != "80" || "${RESOLVED_HTTPS_PORT}" != "443" ]]; then
+    echo " HTTP URL     : http://${DOMAIN}:${RESOLVED_HTTP_PORT}"
+    echo " HTTPS URL    : https://${DOMAIN}:${RESOLVED_HTTPS_PORT} (internal self-signed TLS)"
+    echo " Backend Port : 127.0.0.1:${RESOLVED_APP_PORT}"
   else
     echo " Console URL  : https://${DOMAIN}"
   fi
