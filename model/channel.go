@@ -1136,14 +1136,13 @@ func UpdateChannelUsedQuota(id int, quota int) {
 		addNewRecord(BatchUpdateTypeChannelUsedQuota, id, quota)
 		return
 	}
-	updateChannelUsedQuota(id, quota)
-}
-
-func updateChannelUsedQuota(id int, quota int) {
-	err := DB.Model(&Channel{}).Where("id = ?", id).Update("used_quota", gorm.Expr("used_quota + ?", quota)).Error
-	if err != nil {
+	if err := updateChannelUsedQuota(DB, id, quota); err != nil {
 		common.SysLog(common.LogText("failed to update channel used quota: channel_id=%d, delta_quota=%d, error=%v", id, quota, err))
 	}
+}
+
+func updateChannelUsedQuota(db *gorm.DB, id, quota int) error {
+	return db.Model(&Channel{}).Where("id = ?", id).Update("used_quota", gorm.Expr("used_quota + ?", quota)).Error
 }
 
 func UpdateChannelUsedCostQuota(id int, costQuota int) {
@@ -1154,14 +1153,13 @@ func UpdateChannelUsedCostQuota(id int, costQuota int) {
 		addNewRecord(BatchUpdateTypeChannelUsedCostQuota, id, costQuota)
 		return
 	}
-	updateChannelUsedCostQuota(id, costQuota)
-}
-
-func updateChannelUsedCostQuota(id int, costQuota int) {
-	err := DB.Model(&Channel{}).Where("id = ?", id).Update("used_cost_quota", gorm.Expr("used_cost_quota + ?", costQuota)).Error
-	if err != nil {
+	if err := updateChannelUsedCostQuota(DB, id, costQuota); err != nil {
 		common.SysLog(common.LogText("failed to update channel used cost quota: channel_id=%d, delta_cost=%d, error=%v", id, costQuota, err))
 	}
+}
+
+func updateChannelUsedCostQuota(db *gorm.DB, id int, costQuota int) error {
+	return db.Model(&Channel{}).Where("id = ?", id).Update("used_cost_quota", gorm.Expr("used_cost_quota + ?", costQuota)).Error
 }
 
 func DeleteChannelByStatus(status int64) (int64, error) {

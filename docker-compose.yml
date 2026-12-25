@@ -23,6 +23,7 @@ services:
     image: ${APP_IMAGE:-stander-xai:latest}
     container_name: ${COMPOSE_PROJECT_NAME:-stander-xai}-app
     restart: always
+    stop_grace_period: 3m
     security_opt:
       - seccomp:unconfined
     command: --log-dir /app/logs
